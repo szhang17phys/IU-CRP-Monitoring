@@ -1,5 +1,7 @@
 # WLC High Bay Clean Room Particle Monitor
 
+For the Lighthouse Handheld 5016 used at IU, see the [live monitoring setup](docs/LIGHTHOUSE_5016.md). The sections below describe the legacy Particles Plus 7301 setup.
+
 Continuous airborne particle monitoring system initiallyfor the Wright Lab DUNE High Bay clean room (Yale University). 
 
 [Shu] Now (since Jun 25, 2026) the module was modified to adapt to the environment in IU CRP Factory.

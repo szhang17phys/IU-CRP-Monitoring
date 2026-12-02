@@ -131,7 +131,7 @@ def _parse_row_ts(row):
 
 # ─── LIVE CSV (30-day particle window) ────────────────────────────────────────
 
-def rebuild_live_csv(archive_path, live_path, days=LIVE_DAYS):
+def rebuild_live_csv(archive_path, live_path, days=LIVE_DAYS, exclude_columns=()):
     """
     Rewrite live.csv as the last `days` days of records from measurement_archive.csv.
     Called after every sync so live.csv is always a fresh 30-day rolling window.
@@ -143,17 +143,20 @@ def rebuild_live_csv(archive_path, live_path, days=LIVE_DAYS):
     if os.path.exists(archive_path):
         with open(archive_path, 'r', newline='') as f:
             reader = csv.DictReader(f)
-            fieldnames = reader.fieldnames
+            if reader.fieldnames:
+                fieldnames = [column for column in reader.fieldnames if column not in exclude_columns]
             for row in reader:
                 dt = _parse_row_ts(row)
                 if dt is None or dt >= cutoff:
                     rows.append(row)
-    if not rows or fieldnames is None:
+    if fieldnames is None:
         return 0
-    with open(live_path, 'w', newline='') as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
+    temporary = f'{live_path}.{os.getpid()}.tmp'
+    with open(temporary, 'w', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction='ignore')
         writer.writeheader()
         writer.writerows(rows)
+    os.replace(temporary, live_path)
     return len(rows)
 
 
