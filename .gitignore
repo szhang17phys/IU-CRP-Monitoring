@@ -45,3 +45,7 @@ index_local.html
 
 # macOS
 .DS_Store
+
+# Lighthouse collector's working CSVs and local archive
+/data/lighthouse_5016/
+/particle_plus.pid

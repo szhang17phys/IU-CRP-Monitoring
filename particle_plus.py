@@ -17,10 +17,8 @@ import os
 import signal
 import socket
 import subprocess
+import sys
 from datetime import datetime, timedelta
-from tkinter import font
-
-from pymodbus.client import ModbusTcpClient
 
 # ─── CONFIG ───────────────────────────────────────────────────────────────────
 # Optional: load from config.yaml / config.local.yaml (Feature 3)
@@ -46,6 +44,9 @@ def _cfg(section, key, default):
 
 COUNTER_IP   = _cfg('counter', 'ip', '10.66.66.68')
 PORT         = _cfg('counter', 'port', 502)
+COUNTER_MODEL = _cfg('counter', 'model', 'particles_plus_7301')
+LIGHTHOUSE = COUNTER_MODEL == 'lighthouse_5016'
+LIGHTHOUSE_POLL_S = _cfg('counter', 'poll_interval_s', 10)
 
 BASE_DIR         = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR         = f'{BASE_DIR}/data'
@@ -69,6 +70,13 @@ COUNTER_STATE    = f'{ARCHIVE_DIR}/counter_state.json'        # tracks last sync
 SESSION_FILE     = f'{DATA_DIR}/session_baseline.txt'
 LOG_FILE         = f'{BASE_DIR}/sync_log.txt'
 PID_FILE         = f'{BASE_DIR}/particle_plus.pid'
+
+if LIGHTHOUSE:
+    from features.lighthouse_5016 import CHANNELS_UM
+    ARCHIVE_DIR = f'{ARCHIVE_DIR}/lighthouse_5016'
+    ARCHIVE_CSV = f'{ARCHIVE_DIR}/measurement_archive.csv'
+    LIVE_CSV = f'{DATA_DIR}/lighthouse_5016/live.csv'
+    ENV_SNAPSHOT_CSV = f'{DATA_DIR}/lighthouse_5016/env_live.csv'
 
 # sampling schedule
 SAMPLE_TIME_S       = _cfg('sampling', 'sample_time_s', 60)
@@ -431,12 +439,15 @@ def save_to_csv(records, filepath):
     if not records:
         log("No records to save")
         return False
-    file_exists = os.path.exists(filepath)
+    has_header = os.path.exists(filepath) and os.path.getsize(filepath) > 0
     with open(filepath, 'a', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=records[0].keys())
-        if not file_exists:
+        if not has_header:
             writer.writeheader()
         writer.writerows(records)
+        if LIGHTHOUSE:
+            f.flush()
+            os.fsync(f.fileno())
     log(f"Saved {len(records)} records → {filepath}")
     return True
 
@@ -488,7 +499,10 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     if os.path.exists(csv_path):
         with open(csv_path, 'r') as f:
             reader = csv.DictReader(f)
-            rows = list(reader)
+            rows = [
+                row for row in reader
+                if not LIGHTHOUSE or 'sample_key' not in reader.fieldnames or row.get('sample_key')
+            ]
 
     # filter to the last `days` days (None = keep everything) — live.csv is
     # already trimmed; this catches edge cases
@@ -610,10 +624,10 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     # timestamp sort last (they're positioned by their assigned anchor later).
     _all_ts.sort(key=lambda x: (x[3] is None, x[3] or datetime.min, x[0]))
 
-    # split into batches
+    # Only the legacy timestamp estimates need batching.
     _batches = []
     _cur = []
-    for item in _all_ts:
+    for item in ([] if LIGHTHOUSE else _all_ts):
         if not _cur:
             _cur.append(item)
         else:
@@ -669,14 +683,31 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     ch_colors = ['#0072B2', '#E69F00', '#009E73', '#D55E00', '#56B4E9', '#CC79A7']
     pm_colors = ['#0072B2', '#E69F00', '#009E73', '#D55E00', '#56B4E9', '#CC79A7']
 
+    if LIGHTHOUSE:
+        timestamps = [ts for _, _, ts, dt in _all_ts if dt is not None]
+        _plot_timestamps = timestamps
+        _plot_records = [row for _, row, _, dt in _all_ts if dt is not None]
+
     ref = recent[0] if recent else {}
     ch_sizes = {}
     for i in range(1, 7):
         sz = sf(ref.get(f'ch{i}_size_um'))
+        if sz is None and LIGHTHOUSE:
+            sz = CHANNELS_UM[i - 1]
         ch_sizes[i] = f'{sz:.1f}' if sz is not None else str(i)
 
+    def cumulative_at(row, size):
+        for i in range(1, 7):
+            if sf(row.get(f'ch{i}_size_um')) == size:
+                return sf(row.get(f'ch{i}_sum_m3'))
+        return None
+
+    iso_05_values = [cumulative_at(row, 0.5) if row is not None else None
+                     for row in _plot_records]
+    count_column = 'sum_m3' if LIGHTHOUSE else 'diff_m3'
+
     # Replace zeros with None for log-scale plots (log(0) is undefined)
-    ch_counts = {i: [sf(r.get(f'ch{i}_diff_m3')) if r is not None else None
+    ch_counts = {i: [sf(r.get(f'ch{i}_{count_column}')) if r is not None else None
                      for r in _plot_records] for i in range(1, 7)}
     ch_counts = {i: [v if v and v > 0 else None for v in vals]
                  for i, vals in ch_counts.items()}
@@ -722,15 +753,16 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
                     pass
 
     # ── status strip ──────────────────────────────────────────────────────────
-    lv_temp_c = latest_val('temp_C')
-    _tf_num = c_to_f(lv_temp_c) if lv_temp_c is not None else None
-    _rh_num = latest_val('RH_pct')
+    latest_record = recent[-1] if recent else {}
+    lv_temp_c = sf(latest_record.get('temp_C')) if LIGHTHOUSE else latest_val('temp_C')
+    _tf_num = c_to_f(lv_temp_c)
+    _rh_num = sf(latest_record.get('RH_pct')) if LIGHTHOUSE else latest_val('RH_pct')
     # override env cards with latest live reading if available (live has real values)
-    if live_temp_f:
+    if live_temp_f and not LIGHTHOUSE:
         _ltf = next((v for v in reversed(live_temp_f) if v is not None), None)
         if _ltf is not None:
             _tf_num = _ltf
-    if live_rh_vals:
+    if live_rh_vals and not LIGHTHOUSE:
         _lrh = next((v for v in reversed(live_rh_vals) if v is not None), None)
         if _lrh is not None:
             _rh_num = _lrh
@@ -749,8 +781,8 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     # dropped — their live values are status-colored cards already, and the
     # flow VALUE is a card too (only its OK/FAULT flag lives here).
     def _flag_stat(label, ok, extra_cls=''):
-        cls = 'ok' if ok else 'alert'
-        txt = 'OK' if ok else 'FAULT'
+        cls = '' if ok is None else 'ok' if ok else 'alert'
+        txt = '—' if ok is None else 'OK' if ok else 'FAULT'
         extra = f' {extra_cls}' if extra_cls else ''
         return (
             f'<div class="stat-item{extra}">'
@@ -817,19 +849,22 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
               if sf(r.get(f'ch{i}_diff_counts')) is not None), 0.0) or 0.0
         for i in range(1, 7)
     ]
+    dist_labels = [f'≥{ch_sizes[i]}µm' for i in range(1, 7)]
+    if LIGHTHOUSE:
+        raw_latest = [sf(latest_record.get(f'ch{i}_diff_counts')) for i in range(1, 7)]
+        dist_labels[:5] = [f'{ch_sizes[i]}–<{ch_sizes[i + 1]} µm' for i in range(1, 6)]
     dist_traces_js = json.dumps([{
-        'x': [f'\u2265{ch_sizes[i]}\u00b5m' for i in range(1, 7)],
-        'y': [max(v, 0.5) for v in raw_latest],
+        'x': dist_labels,
+        'y': [max(v, 0.5) if v is not None else None for v in raw_latest],
         'type': 'bar',
         'marker': {'color': ch_colors, 'line': {'color': '#334155', 'width': 1}},
-        'text': [str(int(v)) if v > 0 else '0' for v in raw_latest],
+        'text': [str(int(v)) if v is not None else '' for v in raw_latest],
         'textposition': 'outside',
         'textfont': {'color': '#475569', 'size': 11},
     }])
     ch1_counts_js = json.dumps(ch_counts[1])
     ch2_pm_js     = json.dumps(ch_pm[2])
-    ch1_lbl       = ch_sizes.get(1, '0.3')
-    ch2_lbl       = ch_sizes.get(2, '0.5')
+    ch1_lbl       = '0.5' if LIGHTHOUSE else '0.3'
     live_ts_js    = json.dumps(live_ts)
     temp_f_js     = json.dumps(live_temp_f)
     rh_js         = json.dumps(live_rh_vals)
@@ -895,6 +930,8 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
         '  <div id="chart-pm" style="height:300px"></div>\n'
         '</div>'
     ) if local else ''
+    if local and LIGHTHOUSE:
+        pm_panel_html = '<div class="chart-panel">PM mass unavailable for Lighthouse 5016</div>'
 
     # Custom time range modal (local only)
     custom_range_modal_html = '''
@@ -1018,7 +1055,8 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
 
     # Read alert state written by alerts.py (if it exists)
     _alert_state = {}
-    _alert_state_path = os.path.join(DATA_DIR, 'alert_state.json')
+    _alert_state_dir = os.path.dirname(LIVE_CSV) if LIGHTHOUSE else DATA_DIR
+    _alert_state_path = os.path.join(_alert_state_dir, 'alert_state.json')
     if os.path.exists(_alert_state_path):
         try:
             with open(_alert_state_path) as _af:
@@ -1063,8 +1101,8 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
 
     # 3. >=0.5 um CUMULATIVE concentration vs ISO 8 limit (3,520,000 /m3).
     #    ISO limits are defined on cumulative (>= size) counts, so use
-    #    ch2_sum_m3 — NOT the differential ch2_diff_m3.
-    _p05_now = sf(_latest_rec.get('ch2_sum_m3')) if _latest_rec else None
+    #    the size's cumulative concentration.
+    _p05_now = cumulative_at(_latest_rec, 0.5) if _latest_rec else None
     if _p05_now is not None:
         if _p05_now > 3520000:
             _notif_rows.append(('alert',
@@ -1083,7 +1121,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     #    (~10,200,000 /m3 = _N_P_HIGH); warn above the ISO 7 equivalent.
     # ISO 7-9 define no 0.3 µm limit, so a high 0.3 µm count cannot put the
     # room "at ISO 8" — only flag it once it exceeds the ISO 8 equivalent.
-    _p_now = sf(_latest_rec.get('ch1_sum_m3')) if _latest_rec else None
+    _p_now = cumulative_at(_latest_rec, 0.3) if _latest_rec else None
     if _p_now is not None:
         if _p_now > _N_P_HIGH:
             _notif_rows.append(('alert',
@@ -1091,7 +1129,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
         else:
             _notif_rows.append(('ok',
                 f'● ≥0.3µm {_p_now:,.0f}/m³ — within ISO 8 equiv.'))
-    else:
+    elif not LIGHTHOUSE:
         _notif_rows.append(('mute', '○ ≥0.3µm: no data'))
 
     # 5. Sensor health: laser and flow
@@ -1204,6 +1242,8 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
             f'</div>'
         )
 
+    secondary_size = 0.7 if LIGHTHOUSE else 0.3
+    secondary_count = cumulative_at(_latest_rec, secondary_size) if _latest_rec else None
     counts_cards_html = (
         _count_card(
             'Latest &#8805;0.5 <span class="u">&micro;m</span>',
@@ -1211,8 +1251,8 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
             _iso_cls
         ) +
         _count_card(
-            'Latest &#8805;0.3 <span class="u">&micro;m</span>',
-            _p_now,
+            f'Latest &#8805;{secondary_size:.1f} <span class="u">&micro;m</span>',
+            secondary_count,
             _iso_cls
         ) +
         f'<div class="card iso-card {_iso_cls}">'
@@ -1233,10 +1273,11 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
             'margin-bottom:16px;font-size:13px;">'
             f'&#9888; Particle counter OFFLINE &mdash; '
             f'last connected: {last_seen_str} &mdash; '
-            'retrying every 30 min. Showing last recorded data.</div>'
+            'Showing last recorded data.</div>'
         )
 
     # ── HTML ──────────────────────────────────────────────────────────────────
+    instrument_name = 'Lighthouse Handheld 5016' if LIGHTHOUSE else 'Particles Plus 7301 (TBD)'
     html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1589,7 +1630,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
 
     <div class="header-text">
       <h1>IU CRP ASSEMBLY SITE {'SLOW CONTROL' if local else 'DASHBOARD'}{local_badge_html}</h1>
-      <div class="sub">Particulate &amp; Environmental Monitor<span class="sub-sep">&middot;</span>Particles Plus 7301 (TBD)<span class="sub-sep">&middot;</span>IU CRP Factory</div>
+      <div class="sub">Particulate &amp; Environmental Monitor<span class="sub-sep">&middot;</span>{instrument_name}<span class="sub-sep">&middot;</span>IU CRP Factory</div>
     </div>
   </div>
 
@@ -1613,8 +1654,8 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
 <div class="stats-strip">
   {flag_stats_html}
   <div class="stat-item"><span class="stat-k">Samples in window</span><span class="stat-v" id="stat-n">--</span></div>
-  <div class="stat-item"><span class="stat-k">0.3 <span class="u">&micro;m</span> &mdash; mean</span><span class="stat-v" id="stat-mean1">--</span></div>
-  <div class="stat-item"><span class="stat-k">0.3 <span class="u">&micro;m</span> &mdash; peak</span><span class="stat-v" id="stat-peak1">--</span></div>
+  <div class="stat-item"><span class="stat-k">{ch1_lbl} <span class="u">&micro;m</span> &mdash; mean</span><span class="stat-v" id="stat-mean1">--</span></div>
+  <div class="stat-item"><span class="stat-k">{ch1_lbl} <span class="u">&micro;m</span> &mdash; peak</span><span class="stat-v" id="stat-peak1">--</span></div>
   <div class="stat-item stat-wide"><span class="stat-k">ISO 8 exceedances &nbsp;(0.5 <span class="u">&micro;m</span> &gt; 3.52M <span class="u">/m&sup3;</span>)</span><span class="stat-v" id="stat-exc7">--</span></div>
   <div class="stat-item"><span class="stat-k">Offline gaps detected</span><span class="stat-v" id="stat-gaps">--</span></div>
 </div>
@@ -1640,6 +1681,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
 <script>
 const TS       = {ts_js};
 const COUNTS   = {counts_traces_js};
+const ISO_05_VALUES = {json.dumps(iso_05_values)};
 const PM       = {pm_traces_js};
 const DIST     = {dist_traces_js};
 const CH1_C    = {ch1_counts_js};
@@ -1649,6 +1691,7 @@ const TEMP_F   = {temp_f_js};
 const RH_VALS  = {rh_js};
 const ISO_LINES = {iso_lines_js};
 const IS_LOCAL  = {is_local_js};
+const IS_LIGHTHOUSE = {json.dumps(LIGHTHOUSE)};
 </script>
 <script>
 /* chart_interactions.js — embedded by particle_plus.py::generate_dashboard_html() */
@@ -1659,8 +1702,10 @@ const IS_LOCAL  = {is_local_js};
 </html>"""
 
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    with open(output_path, 'w') as f:
+    temporary = f'{output_path}.{os.getpid()}.tmp'
+    with open(temporary, 'w') as f:
         f.write(html)
+    os.replace(temporary, output_path)
     log(f"Dashboard HTML written → {output_path}")
     return True
 
@@ -1700,6 +1745,8 @@ def push_to_github(repo_dir, csv_path):
         log(f"Copied CSV → {csv_dest}")
     elif not os.path.exists(csv_path):
         log(f"CSV not yet created, skipping copy")
+    if LIGHTHOUSE:
+        shutil.copy2(ENV_SNAPSHOT_CSV, os.path.join(repo_dir, 'data', 'env_live.csv'))
 
     # git add + commit + push
     # Only stage known data-output files — never source code or untracked files.
@@ -1708,9 +1755,10 @@ def push_to_github(repo_dir, csv_path):
     _data_files = [
         'data/live.csv',
         'data/env_live.csv',
-        'data/session_baseline.txt',
         'index.html',
     ]
+    if not LIGHTHOUSE:
+        _data_files.append('data/session_baseline.txt')
     _to_stage = [f for f in _data_files
                  if os.path.exists(os.path.join(repo_dir, f))]
     if not _to_stage:
@@ -1720,7 +1768,7 @@ def push_to_github(repo_dir, csv_path):
     cmds = [
         ['git', '-C', repo_dir, 'add'] + _to_stage,
         ['git', '-C', repo_dir, 'commit', '-m',
-         f'Auto-update {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}'],
+         f'Auto-update {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}', '--'] + _to_stage,
         ['git', '-C', repo_dir, 'push', GITHUB_REMOTE, GITHUB_BRANCH],
     ]
 
@@ -1730,7 +1778,7 @@ def push_to_github(repo_dir, csv_path):
             # commit returns 1 if nothing to commit — that's ok
             if 'nothing to commit' in result.stdout:
                 log("Nothing new to commit to GitHub")
-                return True
+                continue
             log(f"Git error: {result.stderr}", 'ERROR')
             return False
         log(f"Git: {' '.join(cmd[2:])} → OK")
@@ -1742,6 +1790,8 @@ def push_to_github(repo_dir, csv_path):
 # ─── MODE FUNCTIONS ───────────────────────────────────────────────────────────
 
 def connect():
+    from pymodbus.client import ModbusTcpClient
+
     client = ModbusTcpClient(COUNTER_IP, port=PORT, timeout=5)
     if not client.connect():
         log("Connection failed", 'ERROR')
@@ -2099,8 +2149,11 @@ def mode_dashboard():
         generate_dashboard_html(LIVE_CSV, os.path.join(GITHUB_REPO_DIR, 'index.html'))
         return
 
+    if LIGHTHOUSE and not all(os.path.exists(path) for path in (LIVE_CSV, ENV_SNAPSHOT_CSV)):
+        log('Run Lighthouse sync before publishing', 'WARN')
+        return False
     log("MODE: --dashboard (GitHub push enabled)")
-    push_to_github(GITHUB_REPO_DIR, LIVE_CSV)
+    return push_to_github(GITHUB_REPO_DIR, LIVE_CSV)
 
 
 def mode_all():
@@ -2159,11 +2212,80 @@ def mode_all():
             os.remove(PID_FILE)
 
 
+def mode_lighthouse(once=False):
+    import fcntl
+    from features.data_manager import rebuild_live_csv
+    from features.lighthouse_5016 import (
+        load_saved_keys, open_counter, read_new_records, rebuild_environment,
+    )
+
+    global _counter_online, _last_seen
+    port = _cfg('counter', 'serial_port', None)
+    address = int(_cfg('counter', 'unit_address', 1))
+    temperature_unit = str(_cfg('counter', 'temperature_unit', 'F')).upper()
+    timestamp_is_local = _cfg('counter', 'timestamp_is_local', False)
+    if not port or not 1 <= address <= 63 or temperature_unit not in ('F', 'C') or LIGHTHOUSE_POLL_S <= 0:
+        raise SystemExit('Configure serial_port, unit_address (1–63), temperature_unit (F/C), and poll_interval_s (>0)')
+
+    os.makedirs(ARCHIVE_DIR, exist_ok=True)
+    os.makedirs(os.path.dirname(LIVE_CSV), exist_ok=True)
+    with open(f'{ARCHIVE_DIR}/collector.lock', 'a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit('The Lighthouse collector is already running')
+        saved = load_saved_keys(ARCHIVE_CSV)
+        pending_publish = os.path.exists(LIVE_CSV)
+        last_publish = float('-inf')
+        rebuild = True
+        if not once:
+            with open(PID_FILE, 'w') as pid_file:
+                pid_file.write(str(os.getpid()))
+        try:
+            while True:
+                previous_online = _counter_online
+                records = []
+                try:
+                    with open_counter(port, address) as instrument:
+                        records = read_new_records(instrument, set(saved), temperature_unit, timestamp_is_local)
+                    _counter_online = True
+                    _last_seen = datetime.now()
+                except OSError as error:
+                    if previous_online or once:
+                        log(f'Lighthouse 5016 connection/read failed: {error}', 'ERROR')
+                    _counter_online = False
+
+                if records:
+                    save_to_csv(records, ARCHIVE_CSV)
+                    saved.extend(row['sample_key'] for row in records)
+                    rebuild = True
+                if rebuild and saved:
+                    rebuild_live_csv(ARCHIVE_CSV, LIVE_CSV, exclude_columns=('status_word', 'sample_key'))
+                    rebuild_environment(LIVE_CSV, ENV_SNAPSHOT_CSV)
+                    pending_publish = True
+                if once:
+                    if _counter_online and not records:
+                        log('No new completed Lighthouse samples')
+                    return _counter_online
+                if rebuild or _counter_online != previous_online:
+                    generate_dashboard_html(LIVE_CSV, os.path.join(BASE_DIR, 'index.html'))
+                    pending_publish = True
+                if (GITHUB_ENABLED and pending_publish and os.path.exists(LIVE_CSV)
+                        and time.monotonic() - last_publish >= GITHUB_PUSH_INTERVAL_S):
+                    last_publish = time.monotonic()
+                    pending_publish = not mode_dashboard()
+                rebuild = False
+                time.sleep(LIGHTHOUSE_POLL_S)
+        finally:
+            if not once:
+                os.unlink(PID_FILE)
+
+
 # ─── ENTRY POINT ──────────────────────────────────────────────────────────────
 
 def main():
     parser = argparse.ArgumentParser(
-        description='Particle Plus 7000 Series logger for noether cluster')
+        description='IU CRP particle counter logger and dashboard')
     parser.add_argument('--sample',    action='store_true',
                         help='Run 24/7 sampling scheduler')
     parser.add_argument('--sync',      action='store_true',
@@ -2193,6 +2315,16 @@ def main():
         else:
             print("No running particle monitor found (no PID file).")
         return
+    elif COUNTER_MODEL not in ('particles_plus_7301', 'lighthouse_5016'):
+        parser.error(f'Unknown counter.model: {COUNTER_MODEL}')
+    elif LIGHTHOUSE and args.trim:
+        parser.error('--trim is for the Particles Plus counter. The 5016 buffer wraps automatically.')
+    elif LIGHTHOUSE and args.sync:
+        if not mode_lighthouse(once=True):
+            raise SystemExit(1)
+    elif LIGHTHOUSE and (args.all or args.sample or args.live):
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        mode_lighthouse()
     elif args.sample:
         mode_sample()
     elif args.sync:
@@ -2200,7 +2332,8 @@ def main():
     elif args.live:
         mode_live()
     elif args.dashboard:
-        mode_dashboard()
+        if mode_dashboard() is False:
+            raise SystemExit(1)
     elif args.all:
         mode_all()
     elif args.trim:

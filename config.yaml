@@ -2,6 +2,12 @@
 # Copy this file to config.local.yaml and customize for your installation
 
 counter:
+  model: 'particles_plus_7301' # Set to 'lighthouse_5016' on the serial-connected host.
+  serial_port: null           # 5016 only. Example: /dev/ttyUSB0 on Linux.
+  unit_address: 1             # 5016 COMM address from the instrument.
+  temperature_unit: 'F'       # Match the units verified against the 5016 Data screen.
+  timestamp_is_local: false   # True if the instrument encodes its displayed local time as epoch seconds.
+  poll_interval_s: 10         # 5016 polling interval for newly completed samples.
   ip: '10.66.66.68'
   port: 502
   password: ''  # Admin password for RTC sync (empty if not set)

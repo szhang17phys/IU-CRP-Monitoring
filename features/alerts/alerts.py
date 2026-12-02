@@ -25,8 +25,13 @@ import json
 import os
 import smtplib
 import ssl
+import sys
 from datetime import datetime, timedelta
 from email.message import EmailMessage
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import particle_plus as monitor
 
 # ─── CONFIGURATION ────────────────────────────────────────────────────────────
 
@@ -36,6 +41,17 @@ LIVE_CSV    = f'{BASE_DIR}/data/live.csv'
 MEAS_CSV    = f'{BASE_DIR}/data/measurements.csv'
 STATE_FILE  = f'{BASE_DIR}/data/alert_state.json'
 LOG_FILE    = f'{BASE_DIR}/alert_log.txt'
+DASHBOARD_URL = 'https://rohit-raut.github.io/WLC-High-Bay-Monitoring/'
+LOCATION = 'WLC High Bay (Wright Lab, Yale University)'
+INSTRUMENT = 'Particles Plus Model 7301'
+if monitor.LIGHTHOUSE:
+    BASE_DIR = monitor.BASE_DIR
+    LIVE_CSV = MEAS_CSV = monitor.LIVE_CSV
+    STATE_FILE = os.path.join(os.path.dirname(LIVE_CSV), 'alert_state.json')
+    LOG_FILE = f'{BASE_DIR}/alert_log.txt'
+    DASHBOARD_URL = 'https://szhang17phys.github.io/IU-CRP-Monitoring/'
+    LOCATION = 'IU CRP Factory'
+    INSTRUMENT = 'Lighthouse Handheld 5016'
 
 # Alert thresholds
 RH_LOW_PCT          = 20.0    # % - dry air / electrostatic risk
@@ -46,6 +62,10 @@ TEMP_HIGH_F         = 120.0   # degF - thermal excursion
 # so this uses the class-formula equivalent 10^8 x (0.1/0.3)^2.08 ~= 10.2M /m³
 # (CUMULATIVE >= 0.3 µm counts).
 PARTICLE_HIGH_M3    = 10_200_000  # counts/m³ cumulative at 0.3 µm - worse than ISO 8 equiv.
+PARTICLE_SIZE_UM = 0.3
+if monitor.LIGHTHOUSE:
+    PARTICLE_SIZE_UM = 0.5
+    PARTICLE_HIGH_M3 = 3_520_000
 OFFLINE_ALERT_MIN   = 90      # minutes without a new record before alerting
 
 # Email settings
@@ -72,7 +92,7 @@ except ImportError:
         print("  features/alerts/alerts_secrets.py and fill in your Gmail details.")
         raise SystemExit(1)
 
-ALERT_SUBJECT_PREFIX = '[WLC Clean Room]'
+ALERT_SUBJECT_PREFIX = '[IU CRP]' if monitor.LIGHTHOUSE else '[WLC Clean Room]'
 
 # Cooldown: once an alert fires, do not re-fire the SAME condition for this long
 COOLDOWN_HOURS = 2
@@ -170,8 +190,8 @@ def check_alerts():
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     fired   = False
 
-    live = read_latest_live()
     meas = read_latest_measurement()
+    live = meas if monitor.LIGHTHOUSE else read_latest_live()
 
     # Use live reading for RH and temperature (10-second resolution)
     # Fall back to latest completed sample if live CSV is unavailable
@@ -184,10 +204,12 @@ def check_alerts():
     temp_c  = safe_float(source.get('temp_C'))
     temp_f  = round(temp_c * 9/5 + 32, 1) if temp_c is not None else None
 
-    # Particle count from latest completed sample (not live, which is mid-sample).
-    # CUMULATIVE (>= 0.3 µm) count — ISO limits are defined on cumulative counts,
-    # not the differential per-bin ch1_diff_m3.
-    ch1_m3  = safe_float(meas.get('ch1_sum_m3')) if meas else None
+    particle_m3 = None
+    if meas:
+        for channel in range(1, 7):
+            if safe_float(meas.get(f'ch{channel}_size_um')) == PARTICLE_SIZE_UM:
+                particle_m3 = safe_float(meas.get(f'ch{channel}_sum_m3'))
+                break
 
     # Timestamp of latest measurement to check offline status
     last_meas_dt = None
@@ -207,7 +229,7 @@ def check_alerts():
                 except ValueError:
                     pass
 
-    log(f"Check: RH={rh}%  Temp={temp_f}F  ch1={ch1_m3}/m³  "
+    log(f"Check: RH={rh}%  Temp={temp_f}F  particles={particle_m3}/m³  "
         f"last_meas={last_meas_dt.strftime('%H:%M') if last_meas_dt else 'unknown'}")
 
     # ── RH LOW ────────────────────────────────────────────────────────────────
@@ -221,8 +243,8 @@ def check_alerts():
                 f"Low humidity increases static discharge risk, which can damage\n"
                 f"detector components during assembly. Verify clean room HVAC status.\n\n"
                 f"Timestamp:    {now_str}\n"
-                f"Location:     WLC High Bay (Wright Lab, Yale University)\n"
-                f"Instrument:   Particles Plus Model 7301\n"
+                f"Location:     {LOCATION}\n"
+                f"Instrument:   {INSTRUMENT}\n"
             )
             if send_email(f"LOW HUMIDITY: {rh:.1f}% (threshold {RH_LOW_PCT:.0f}%)", body):
                 state[key] = datetime.now().isoformat()
@@ -244,8 +266,8 @@ def check_alerts():
                 f"High humidity can cause condensation on detector surfaces and\n"
                 f"increase particle adhesion. Verify clean room HVAC status.\n\n"
                 f"Timestamp:    {now_str}\n"
-                f"Location:     WLC High Bay (Wright Lab, Yale University)\n"
-                f"Instrument:   Particles Plus Model 7301\n"
+                f"Location:     {LOCATION}\n"
+                f"Instrument:   {INSTRUMENT}\n"
             )
             if send_email(f"HIGH HUMIDITY: {rh:.1f}% (threshold {RH_HIGH_PCT:.0f}%)", body):
                 state[key] = datetime.now().isoformat()
@@ -267,8 +289,8 @@ def check_alerts():
                 f"unintended cold exposure in the clean room. Verify environmental\n"
                 f"controls and check that heating is functioning correctly.\n\n"
                 f"Timestamp:    {now_str}\n"
-                f"Location:     WLC High Bay (Wright Lab, Yale University)\n"
-                f"Instrument:   Particles Plus Model 7301\n"
+                f"Location:     {LOCATION}\n"
+                f"Instrument:   {INSTRUMENT}\n"
             )
             if send_email(f"LOW TEMPERATURE: {temp_f:.1f}F (threshold {TEMP_LOW_F:.0f}F)", body):
                 state[key] = datetime.now().isoformat()
@@ -289,8 +311,8 @@ def check_alerts():
                 f"Elevated temperature may indicate HVAC failure or increased\n"
                 f"thermal load in the clean room. Verify environmental controls.\n\n"
                 f"Timestamp:    {now_str}\n"
-                f"Location:     WLC High Bay (Wright Lab, Yale University)\n"
-                f"Instrument:   Particles Plus Model 7301\n"
+                f"Location:     {LOCATION}\n"
+                f"Instrument:   {INSTRUMENT}\n"
             )
             if send_email(f"HIGH TEMPERATURE: {temp_f:.1f}F (threshold {TEMP_HIGH_F:.0f}F)", body):
                 state[key] = datetime.now().isoformat()
@@ -301,26 +323,26 @@ def check_alerts():
         state.pop('temp_high', None)
 
     # ── PARTICLE COUNT HIGH ───────────────────────────────────────────────────
-    if ch1_m3 is not None and ch1_m3 > PARTICLE_HIGH_M3:
+    if particle_m3 is not None and particle_m3 > PARTICLE_HIGH_M3:
         key = 'particle_high'
         if cooldown_expired(state, key):
             body = (
                 f"ALERT: Elevated Particle Count\n\n"
-                f"0.3 µm channel: {ch1_m3:,.0f} counts/m³\n"
+                f"≥{PARTICLE_SIZE_UM} µm channel: {particle_m3:,.0f} counts/m³\n"
                 f"Threshold:      > {PARTICLE_HIGH_M3:,} counts/m³\n\n"
-                f"An elevated particle count at 0.3 µm may indicate a contamination\n"
+                f"An elevated particle count at ≥{PARTICLE_SIZE_UM} µm may indicate a contamination\n"
                 f"event, personnel activity, or filter degradation. Review the\n"
                 f"dashboard for the full size distribution and trend.\n\n"
-                f"Dashboard: https://rohit-raut.github.io/WLC-High-Bay-Monitoring/\n\n"
+                f"Dashboard: {DASHBOARD_URL}\n\n"
                 f"Timestamp:    {now_str}\n"
-                f"Location:     WLC High Bay (Wright Lab, Yale University)\n"
-                f"Instrument:   Particles Plus Model 7301\n"
+                f"Location:     {LOCATION}\n"
+                f"Instrument:   {INSTRUMENT}\n"
             )
-            if send_email(f"HIGH PARTICLE COUNT: {ch1_m3:,.0f} /m³ at 0.3µm", body):
+            if send_email(f"HIGH PARTICLE COUNT: {particle_m3:,.0f} /m³ at ≥{PARTICLE_SIZE_UM}µm", body):
                 state[key] = datetime.now().isoformat()
                 fired = True
         else:
-            log(f"Particle high ({ch1_m3:,.0f}/m³) but cooldown active")
+            log(f"Particle high ({particle_m3:,.0f}/m³) but cooldown active")
     else:
         state.pop('particle_high', None)
 
@@ -330,18 +352,23 @@ def check_alerts():
         if offline_min > OFFLINE_ALERT_MIN:
             key = 'counter_offline'
             if cooldown_expired(state, key):
+                if monitor.LIGHTHOUSE:
+                    connection_help = 'Check the collector host, 5016 power, serial cable, and sampling mode.'
+                else:
+                    connection_help = (
+                        "Check that particle_plus.py is running on noether (tmux session 'particle') "
+                        "and that the counter is powered and reachable at 10.66.66.68:502."
+                    )
                 body = (
                     f"ALERT: Particle Counter Appears Offline\n\n"
                     f"Last measurement: {last_meas_dt.strftime('%Y-%m-%d %H:%M:%S')}\n"
                     f"Time since last record: {offline_min:.0f} minutes\n"
                     f"Threshold: > {OFFLINE_ALERT_MIN} minutes\n\n"
                     f"The particle counter has not produced a new record for an\n"
-                    f"extended period. Check that particle_plus.py is running on\n"
-                    f"noether (tmux session 'particle') and that the counter is\n"
-                    f"powered and reachable at 10.66.66.68:502.\n\n"
-                    f"Dashboard: https://rohit-raut.github.io/WLC-High-Bay-Monitoring/\n\n"
+                    f"extended period. {connection_help}\n\n"
+                    f"Dashboard: {DASHBOARD_URL}\n\n"
                     f"Timestamp:    {now_str}\n"
-                    f"Location:     WLC High Bay (Wright Lab, Yale University)\n"
+                    f"Location:     {LOCATION}\n"
                 )
                 if send_email(f"COUNTER OFFLINE: no data for {offline_min:.0f} min", body):
                     state[key] = datetime.now().isoformat()

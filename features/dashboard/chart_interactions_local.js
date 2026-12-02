@@ -21,7 +21,7 @@
 // Particle counts (log scale).
 // Ceiling >= 8.0 keeps ISO 5–9 reference lines (3 520 – 35.2 M /m³) in view.
 const _allCountVals = COUNTS.flatMap(tr => tr.y).filter(v => v !== null && v > 0);
-const _rawCountMax  = _allCountVals.length ? Math.max(..._allCountVals) : 1e6;
+const _rawCountMax  = _allCountVals.reduce((max, value) => Math.max(max, value), 1e6);
 const COUNTS_Y_RANGE = [1.5, Math.max(Math.log10(_rawCountMax) + 0.5, 8.0)];
 
 // PM mass — no longer using global PM_Y_MAX (dynamic log scale in local version)
@@ -301,17 +301,17 @@ function isoAnnotations() {
 function updateStats(i) {
   const ts    = TS.slice(i);
   const ch1   = COUNTS[0].y.slice(i).filter(v => v !== null && v !== undefined);
-  const ch2   = COUNTS[1].y.slice(i).filter(v => v !== null && v !== undefined);
+  const iso05 = ISO_05_VALUES.slice(i).filter(v => v !== null);
   const n     = ts.length;
   const fmt   = v => (v !== null && !isNaN(v))
     ? Math.round(v).toLocaleString() + ' /m³' : '--';
   const mean1 = ch1.length ? ch1.reduce((a, b) => a + b, 0) / ch1.length : null;
   const peak1 = ch1.length ? Math.max(...ch1) : null;
   // Tent target is ISO 8 — exceedance = >= 0.5 µm above the ISO 8 limit
-  // (3,520,000 /m³). Counted on the plotted ≥0.5 µm series.
-  const exc7  = ch2.filter(v => v > 3520000).length;
-  const exc7s = ch2.length
-    ? exc7 + ' / ' + ch2.length + ' (' + (exc7 / ch2.length * 100).toFixed(0) + '%)'
+  // (3,520,000 /m³). Use the cumulative ≥0.5 µm concentration.
+  const exc7  = iso05.filter(v => v > 3520000).length;
+  const exc7s = iso05.length
+    ? exc7 + ' / ' + iso05.length + ' (' + (exc7 / iso05.length * 100).toFixed(0) + '%)'
     : '--';
   const gaps = gapShapes(ts).length;
 
@@ -475,13 +475,13 @@ function filterAndRender() {
     { x: tempBin.x, y: tempBin.y, name: 'Temperature (°F)',
       type: 'scatter', mode: 'markers',
       marker: { color: tempCol, size: 5 },
-      error_y: { type: 'constant', value: 0.36, color: _rgba(tempCol, 0.7),
+      error_y: IS_LIGHTHOUSE ? undefined : { type: 'constant', value: 0.36, color: _rgba(tempCol, 0.7),
                  thickness: 1, width: 2 },
       yaxis: 'y' },
     { x: rhBin.x, y: rhBin.y, name: 'Humidity (%)',
       type: 'scatter', mode: 'markers',
       marker: { color: rhCol, size: 5 },
-      error_y: { type: 'constant', value: 1, color: _rgba(rhCol, 0.7),
+      error_y: IS_LIGHTHOUSE ? undefined : { type: 'constant', value: 1, color: _rgba(rhCol, 0.7),
                  thickness: 1, width: 2 },
       yaxis: 'y2' },
   ], Object.assign({}, DARK, {
