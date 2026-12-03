@@ -824,8 +824,8 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     _flow_card_cls = ('status-mute' if flow_ok is None
                       else 'status-ok' if flow_ok else 'status-fault')
     env_cards_html = (
-        _status_card('Temperature', last_temp_f, '°F',  _temp_card_cls) +
-        _status_card('Humidity',    last_rh,     '%',   _rh_card_cls) +
+        _status_card('Current Temp',     last_temp_f, '°F',  _temp_card_cls) +
+        _status_card('Current Humidity', last_rh,     '%',   _rh_card_cls) +
         _status_card('Flow Rate',   last_flow,   'CFM', _flow_card_cls)
     )
 
@@ -844,24 +844,6 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
         [f'PM\u2265{ch_sizes[i]}\u00b5m' for i in range(1, 7)],
         [pm_colors[i-1] for i in range(1, 7)],
     ))
-    raw_latest = [
-        next((sf(r.get(f'ch{i}_diff_counts')) for r in reversed(recent)
-              if sf(r.get(f'ch{i}_diff_counts')) is not None), 0.0) or 0.0
-        for i in range(1, 7)
-    ]
-    dist_labels = [f'≥{ch_sizes[i]}µm' for i in range(1, 7)]
-    if LIGHTHOUSE:
-        raw_latest = [sf(latest_record.get(f'ch{i}_diff_counts')) for i in range(1, 7)]
-        dist_labels[:5] = [f'{ch_sizes[i]}–<{ch_sizes[i + 1]} µm' for i in range(1, 6)]
-    dist_traces_js = json.dumps([{
-        'x': dist_labels,
-        'y': [max(v, 0.5) if v is not None else None for v in raw_latest],
-        'type': 'bar',
-        'marker': {'color': ch_colors, 'line': {'color': '#334155', 'width': 1}},
-        'text': [str(int(v)) if v is not None else '' for v in raw_latest],
-        'textposition': 'outside',
-        'textfont': {'color': '#475569', 'size': 11},
-    }])
     ch1_counts_js = json.dumps(ch_counts[1])
     ch2_pm_js     = json.dumps(ch_pm[2])
     ch1_lbl       = '0.5' if LIGHTHOUSE else '0.3'
@@ -1506,7 +1488,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     letter-spacing: 1.5px; margin-bottom: 6px;
   }}
   .row2 {{ display: flex; gap: 12px; margin-bottom: 12px; }}
-  .row2 .chart-panel {{ flex: 1; margin-bottom: 0; }}
+  .row2 .chart-panel {{ flex: 0 0 calc(50% - 6px); margin-bottom: 0; }}
   .stats-strip {{
     display: flex; gap: 0; flex-wrap: wrap;
     background: var(--bg-card-alt);
@@ -1609,7 +1591,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     }}
     body.fit .main-panel {{ flex: 1.7 1 0; margin-bottom: 12px; }}
     body.fit .row2 {{ flex: 1 1 0; min-height: 0; margin-bottom: 0; }}
-    body.fit .row2 .chart-panel {{ flex: 1 1 0; }}
+    body.fit .row2 .chart-panel {{ flex: 0 0 calc(50% - 6px); }}
   }}
   /* ── mobile ───────────────────────────────────────────────────────────── */
   @media (max-width: 640px) {{
@@ -1617,6 +1599,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     .header {{ margin: -14px -14px 16px; padding: 12px 14px; }}
     .header h1 {{ font-size: 15px; }}
     .row2 {{ flex-direction: column; }}
+    .row2 .chart-panel {{ flex: 0 0 auto; width: 100%; }}
   }}
 </style>
 </head>
@@ -1669,10 +1652,6 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
 
 <div class="row2">
   <div class="chart-panel">
-    <div class="chart-title">Raw Particle Counts by Size &nbsp;(sample at {last_ts} &mdash; log scale)</div>
-    <div id="chart-dist" style="height:280px"></div>
-  </div>
-  <div class="chart-panel">
     <div class="chart-title">Temperature &amp; Humidity Over Time</div>
     <div id="chart-env" style="height:280px"></div>
   </div>
@@ -1683,7 +1662,6 @@ const TS       = {ts_js};
 const COUNTS   = {counts_traces_js};
 const ISO_05_VALUES = {json.dumps(iso_05_values)};
 const PM       = {pm_traces_js};
-const DIST     = {dist_traces_js};
 const CH1_C    = {ch1_counts_js};
 const CH2_PM   = {ch2_pm_js};
 const LIVE_TS  = {live_ts_js};

@@ -226,7 +226,7 @@
     letter-spacing: 1.5px; margin-bottom: 6px;
   }
   .row2 { display: flex; gap: 12px; margin-bottom: 12px; }
-  .row2 .chart-panel { flex: 1; margin-bottom: 0; }
+  .row2 .chart-panel { flex: 0 0 calc(50% - 6px); margin-bottom: 0; }
   .stats-strip {
     display: flex; gap: 0; flex-wrap: wrap;
     background: var(--bg-card-alt);
@@ -329,7 +329,7 @@
     }
     body.fit .main-panel { flex: 1.7 1 0; margin-bottom: 12px; }
     body.fit .row2 { flex: 1 1 0; min-height: 0; margin-bottom: 0; }
-    body.fit .row2 .chart-panel { flex: 1 1 0; }
+    body.fit .row2 .chart-panel { flex: 0 0 calc(50% - 6px); }
   }
   /* ── mobile ───────────────────────────────────────────────────────────── */
   @media (max-width: 640px) {
@@ -337,6 +337,7 @@
     .header { margin: -14px -14px 16px; padding: 12px 14px; }
     .header h1 { font-size: 15px; }
     .row2 { flex-direction: column; }
+    .row2 .chart-panel { flex: 0 0 auto; width: 100%; }
   }
 </style>
 </head>
@@ -359,8 +360,8 @@
       <label>Time Range</label>
       <select id="sel-range" onchange="filterAndRender()"><option value="30">Last 30 min</option><option value="60">Last 1 hr</option><option value="120">Last 2 hr</option><option value="180">Last 3 hr</option><option value="360">Last 6 hr</option><option value="720">Last 12 hr</option><option value="1440" selected>Last 24 hr</option><option value="2880">Last 2 days</option><option value="4320">Last 3 days</option><option value="10080">Last 7 days</option></select>
     </div>
-    <div class="updated">Last Data Updated: 2026-12-03 10:58:01</div>
-    <div class="notif-wrap"><button class="notif-btn" onclick="document.getElementById('notif-drop').classList.toggle('open')">⊙ ALERTS <span class="status-dot status-fault"></span></button><div class="notif-drop" id="notif-drop"><div class="notif-hdr">⊙ SYSTEM STATUS</div><div class="notif-row ni-alert">● Last sample: 2026-12-02 11:51:53 (23 hr 6 min ago)</div><div class="notif-row ni-ok">● ISO class: ISO 7 — within ISO 8 target</div><div class="notif-row ni-ok">● ≥0.5µm 272,982/m³ — within ISO 8</div><div class="notif-row ni-ok">● Laser: OK</div><div class="notif-row ni-ok">● Flow sensor: OK</div><div class="notif-row ni-warn">▲ RH 32% — nearing the 30–70% limits</div><div class="notif-row ni-ok">● Temp 22.1°C / 72°F — nominal</div><div class="notif-row ni-mute">○ No alerts emailed in last 24 hr</div></div></div>
+    <div class="updated">Last Data Updated: 2026-12-03 11:13:29</div>
+    <div class="notif-wrap"><button class="notif-btn" onclick="document.getElementById('notif-drop').classList.toggle('open')">⊙ ALERTS <span class="status-dot status-fault"></span></button><div class="notif-drop" id="notif-drop"><div class="notif-hdr">⊙ SYSTEM STATUS</div><div class="notif-row ni-alert">● Last sample: 2026-12-02 11:51:53 (23 hr 21 min ago)</div><div class="notif-row ni-ok">● ISO class: ISO 7 — within ISO 8 target</div><div class="notif-row ni-ok">● ≥0.5µm 272,982/m³ — within ISO 8</div><div class="notif-row ni-ok">● Laser: OK</div><div class="notif-row ni-ok">● Flow sensor: OK</div><div class="notif-row ni-warn">▲ RH 32% — nearing the 30–70% limits</div><div class="notif-row ni-ok">● Temp 22.1°C / 72°F — nominal</div><div class="notif-row ni-mute">○ No alerts emailed in last 24 hr</div></div></div>
     <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle color theme">
       <span class="tt-light">&#9728;&nbsp; Light</span><span class="tt-dark">&#9790;&nbsp; Dark</span>
     </button>
@@ -369,7 +370,7 @@
 
 
 
-<div class="cards"><div class="card status-ok" style="border-top:3px solid currentColor"><div class="card-label">Latest &#8805;0.5 <span class="u">&micro;m</span></div><span class="card-val">272,982</span><span class="card-unit">counts / m&sup3;</span></div><div class="card status-ok" style="border-top:3px solid currentColor"><div class="card-label">Latest &#8805;0.7 <span class="u">&micro;m</span></div><span class="card-val">73,808</span><span class="card-unit">counts / m&sup3;</span></div><div class="card iso-card status-ok"><div class="card-label">Current ISO Class</div><span class="iso-card-val">ISO&nbsp;7</span></div><div class="card status-ok" style="border-top:3px solid currentColor"><div class="card-label">Temperature</div><span class="card-val">71.8</span><span class="card-unit">°F</span></div><div class="card status-warn" style="border-top:3px solid currentColor"><div class="card-label">Humidity</div><span class="card-val">32.1</span><span class="card-unit">%</span></div><div class="card status-ok" style="border-top:3px solid currentColor"><div class="card-label">Flow Rate</div><span class="card-val">0.1000</span><span class="card-unit">CFM</span></div></div>
+<div class="cards"><div class="card status-ok" style="border-top:3px solid currentColor"><div class="card-label">Latest &#8805;0.5 <span class="u">&micro;m</span></div><span class="card-val">272,982</span><span class="card-unit">counts / m&sup3;</span></div><div class="card status-ok" style="border-top:3px solid currentColor"><div class="card-label">Latest &#8805;0.7 <span class="u">&micro;m</span></div><span class="card-val">73,808</span><span class="card-unit">counts / m&sup3;</span></div><div class="card iso-card status-ok"><div class="card-label">Current ISO Class</div><span class="iso-card-val">ISO&nbsp;7</span></div><div class="card status-ok" style="border-top:3px solid currentColor"><div class="card-label">Current Temp</div><span class="card-val">71.8</span><span class="card-unit">°F</span></div><div class="card status-warn" style="border-top:3px solid currentColor"><div class="card-label">Current Humidity</div><span class="card-val">32.1</span><span class="card-unit">%</span></div><div class="card status-ok" style="border-top:3px solid currentColor"><div class="card-label">Flow Rate</div><span class="card-val">0.1000</span><span class="card-unit">CFM</span></div></div>
 
 <div class="stats-strip">
   <div class="stat-item stat-narrow"><span class="stat-k">Laser status</span><span class="stat-v ok">OK</span></div><div class="stat-item stat-narrow"><span class="stat-k">Flow status</span><span class="stat-v ok">OK</span></div><div class="stat-item"><span class="stat-k">Last sample</span><span class="stat-v">2026-12-02 11:51:53</span></div>
@@ -389,10 +390,6 @@
 
 <div class="row2">
   <div class="chart-panel">
-    <div class="chart-title">Raw Particle Counts by Size &nbsp;(sample at 2026-12-02 11:51:53 &mdash; log scale)</div>
-    <div id="chart-dist" style="height:280px"></div>
-  </div>
-  <div class="chart-panel">
     <div class="chart-title">Temperature &amp; Humidity Over Time</div>
     <div id="chart-env" style="height:280px"></div>
   </div>
@@ -403,7 +400,6 @@ const TS       = ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:5
 const COUNTS   = [{"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, 238727.147, 203412.48, 192464.934, 194583.814, 199527.867, 191405.494, 191405.494, 212947.44, 203059.334, 200587.307, 81576.88, 1668971.149, 2384799.444, 2792330.698, 3502155.499, 2796568.458, 2643655.951, 2805397.124, 2398572.164, 2586799.337, 2263316.99, 335842.481, 317832.0, 328073.254, 325601.227, 306531.307, 277926.427, 302646.694, 299821.52, 289580.267, 283223.627, 290286.56, 272982.374], "name": "\u22650.5\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#0072B2", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}, {"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, 110888.054, 88639.813, 67804.16, 61094.373, 70629.333, 63213.253, 58269.2, 68510.453, 66744.72, 62860.107, 23660.827, 325954.374, 442845.921, 495111.627, 610943.734, 517006.721, 481692.054, 518066.161, 437901.867, 444611.654, 489461.281, 103471.973, 98527.92, 106650.293, 92171.28, 88639.813, 80164.293, 90052.4, 90405.547, 89346.107, 97115.333, 91464.987, 73807.653], "name": "\u22650.7\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#E69F00", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}, {"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, 78398.56, 56503.467, 39552.427, 34255.227, 31783.2, 32842.64, 30370.613, 32842.64, 32489.493, 26132.853, 13066.427, 100646.8, 122188.747, 126779.654, 162800.614, 137020.907, 143377.547, 137374.054, 108769.174, 120423.014, 177279.627, 54031.44, 45909.067, 54031.44, 39552.427, 42024.453, 38846.133, 33195.787, 37080.4, 34608.373, 43790.187, 40258.72, 29311.173], "name": "\u22651.0\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#009E73", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}, {"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, 46968.507, 29311.173, 16244.747, 11300.693, 9181.813, 9534.96, 9181.813, 8828.667, 13419.573, 7062.933, 1059.44, 14125.867, 10241.253, 4237.76, 4237.76, 15538.453, 15185.307, 6356.64, 6709.787, 5650.347, 51206.267, 7062.933, 5297.2, 8828.667, 6003.493, 5297.2, 3884.613, 2825.173, 4944.053, 5297.2, 4944.053, 4944.053, 3178.32], "name": "\u22653.0\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#D55E00", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}, {"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, 36727.253, 21541.947, 11300.693, 7416.08, 6003.493, 4944.053, 3884.613, 6003.493, 10594.4, 4944.053, 706.293, 8828.667, 7769.227, 2825.173, 2472.027, 12006.987, 9888.107, 2825.173, 4237.76, 2118.88, 39552.427, 1765.733, 2825.173, 3178.32, 3178.32, 2118.88, 1412.587, 353.147, 2825.173, 3531.467, 2472.027, 2118.88, 1412.587], "name": "\u22655.0\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#56B4E9", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}, {"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, 20482.507, 11653.84, 3531.467, 2118.88, 2118.88, 2118.88, 1059.44, 2825.173, 3178.32, 2118.88, 353.147, 3178.32, 4237.76, 353.147, 1412.587, 7062.933, 4944.053, 706.293, 2825.173, 1059.44, 30017.467, 706.293, 353.147, 706.293, 1412.587, 1059.44, null, 353.147, 706.293, 706.293, null, 353.147, 353.147], "name": "\u226510.0\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#CC79A7", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}];
 const ISO_05_VALUES = [null, null, null, null, null, null, null, 238727.147, 203412.48, 192464.934, 194583.814, 199527.867, 191405.494, 191405.494, 212947.44, 203059.334, 200587.307, 81576.88, 1668971.149, 2384799.444, 2792330.698, 3502155.499, 2796568.458, 2643655.951, 2805397.124, 2398572.164, 2586799.337, 2263316.99, 335842.481, 317832.0, 328073.254, 325601.227, 306531.307, 277926.427, 302646.694, 299821.52, 289580.267, 283223.627, 290286.56, 272982.374];
 const PM       = [{"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], "name": "PM\u22650.5\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#0072B2", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}, {"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], "name": "PM\u22650.7\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#E69F00", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}, {"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], "name": "PM\u22651.0\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#009E73", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}, {"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], "name": "PM\u22653.0\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#D55E00", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}, {"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], "name": "PM\u22655.0\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#56B4E9", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}, {"x": ["2026-11-17 09:47:47", "2026-11-17 09:48:57", "2026-11-17 09:50:07", "2026-11-17 09:51:17", "2026-11-17 09:52:27", "2026-11-17 09:53:37", "2026-11-17 09:54:47", "2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"], "y": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], "name": "PM\u226510.0\u00b5m", "type": "scatter", "mode": "lines", "line": {"color": "#CC79A7", "width": 3, "shape": "hv"}, "showlegend": true, "visible": true}];
-const DIST     = [{"x": ["0.5\u2013<0.7 \u00b5m", "0.7\u2013<1.0 \u00b5m", "1.0\u2013<3.0 \u00b5m", "3.0\u2013<5.0 \u00b5m", "5.0\u2013<10.0 \u00b5m", "\u226510.0\u00b5m"], "y": [564.0, 126.0, 74.0, 5.0, 3.0, 1.0], "type": "bar", "marker": {"color": ["#0072B2", "#E69F00", "#009E73", "#D55E00", "#56B4E9", "#CC79A7"], "line": {"color": "#334155", "width": 1}}, "text": ["564", "126", "74", "5", "3", "1"], "textposition": "outside", "textfont": {"color": "#475569", "size": 11}}];
 const CH1_C    = [null, null, null, null, null, null, null, 238727.147, 203412.48, 192464.934, 194583.814, 199527.867, 191405.494, 191405.494, 212947.44, 203059.334, 200587.307, 81576.88, 1668971.149, 2384799.444, 2792330.698, 3502155.499, 2796568.458, 2643655.951, 2805397.124, 2398572.164, 2586799.337, 2263316.99, 335842.481, 317832.0, 328073.254, 325601.227, 306531.307, 277926.427, 302646.694, 299821.52, 289580.267, 283223.627, 290286.56, 272982.374];
 const CH2_PM   = [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null];
 const LIVE_TS  = ["2026-11-27 09:19:58", "2026-11-27 09:21:08", "2026-11-27 09:22:18", "2026-11-27 09:23:28", "2026-11-27 09:24:38", "2026-11-27 09:25:48", "2026-11-27 09:26:58", "2026-11-27 09:28:08", "2026-11-27 09:29:18", "2026-11-27 09:30:28", "2026-11-27 10:24:02", "2026-11-29 06:30:47", "2026-11-29 06:31:57", "2026-11-29 06:33:07", "2026-11-29 06:34:17", "2026-11-29 06:35:27", "2026-11-29 06:36:37", "2026-11-29 06:37:47", "2026-11-29 06:38:57", "2026-11-29 06:40:07", "2026-11-29 06:41:17", "2026-12-02 11:10:58", "2026-12-02 11:12:08", "2026-12-02 11:13:18", "2026-12-02 11:14:28", "2026-12-02 11:41:30", "2026-12-02 11:42:40", "2026-12-02 11:43:50", "2026-12-02 11:47:13", "2026-12-02 11:48:23", "2026-12-02 11:49:33", "2026-12-02 11:50:43", "2026-12-02 11:51:53"];
@@ -419,7 +415,7 @@ const IS_LIGHTHOUSE = true;
 //
 // Chart interaction logic for the WLC High Bay monitoring dashboard.
 // Embedded verbatim by particle_plus.py::generate_dashboard_html() immediately
-// after the data-constants block (TS, COUNTS, PM, DIST, LIVE_TS, etc.).
+// after the data-constants block (TS, COUNTS, PM, LIVE_TS, etc.).
 //
 // Zoom model: discrete step-based.
 //   Scroll wheel / trackpad steps the dropdown through 6 fixed time windows:
@@ -458,8 +454,8 @@ const RH_Y_RANGE = _rhVals.length
   : [0, 100];
 
 // ── Theme-aware Plotly layout ─────────────────────────────────────────────────
-// All four chart divs — iterated when the theme toggles.
-const CHART_IDS = ['chart-counts', 'chart-pm', 'chart-dist', 'chart-env'];
+// All chart divs — iterated when the theme toggles.
+const CHART_IDS = ['chart-counts', 'chart-pm', 'chart-env'];
 
 function _isLightTheme() {
   return document.documentElement.getAttribute('data-theme') === 'light';
@@ -536,11 +532,6 @@ function _themedTraces(traces) {
     return out;
   });
 }
-
-// Original bar colors of the size-distribution chart (its marker.color is an
-// array, one color per channel) — kept so re-renders can re-theme from source.
-const DIST_BASE_COLORS = (DIST[0] && DIST[0].marker && Array.isArray(DIST[0].marker.color))
-  ? DIST[0].marker.color.slice() : null;
 
 // The ISO 14644-1 reference-line greens are tuned for the dark background;
 // on white the lighter grades (ISO 5/6) are nearly invisible, so light mode
@@ -747,7 +738,7 @@ function updateStats(i) {
 }
 
 // ── Main render function ──────────────────────────────────────────────────────
-// Always reads the current dropdown value and renders all four charts to exactly
+// Always reads the current dropdown value and renders the charts to exactly
 // that time window.  The explicit xaxis.range guarantees the viewport snaps to
 // the clean selected window on every call — no drift possible.
 function filterAndRender() {
@@ -811,36 +802,6 @@ function filterAndRender() {
         }), PLOTLY_CFG)
     : Promise.resolve();
 
-  // ── Size distribution bar chart ───────────────────────────────────────────
-  // Bar colors, label and outline colors are baked into DIST by the generator;
-  // re-skin them to the current theme on every render.
-  if (DIST[0]) {
-    DIST[0].textfont = { color: _themeMuted(), size: 11 };
-    if (DIST[0].marker) {
-      DIST[0].marker.line = { color: _themeBorder(), width: 1 };
-      if (DIST_BASE_COLORS) DIST[0].marker.color = DIST_BASE_COLORS.map(_traceColor);
-    }
-  }
-  const _distMax    = (DIST[0] && DIST[0].y.length) ? Math.max(...DIST[0].y) : 100;
-  const _distLogMax = Math.log10(Math.max(_distMax, 1)) + 1.0;
-  const p3 = Plotly.react('chart-dist', DIST,
-    Object.assign({}, DARK, {
-      showlegend: false,
-      bargap:     0.3,
-      yaxis: Object.assign({}, DARK.yaxis, {
-        title:      'Counts',
-        type:       'log',
-        range:      [-0.5, _distLogMax],
-        autorange:  false,
-        fixedrange: true,
-        dtick:      1,  // One tick per order of magnitude
-      }),
-      xaxis: Object.assign({}, DARK.xaxis, {
-        title:      'Particle Size (μm)',
-        fixedrange: true,
-      }),
-    }), PLOTLY_CFG);
-
   // ── Environment chart (temperature + humidity) ────────────────────────────
   // TEMP_Y_RANGE / RH_Y_RANGE are pre-computed from the full dataset so neither
   // axis jumps when the time window changes.
@@ -895,7 +856,7 @@ function filterAndRender() {
 
   updateStats(i);
 
-  return Promise.all([p1, p2, p3, p4]);
+  return Promise.all([p1, p2, p4]);
 }
 
 // ── Date helpers ─────────────────────────────────────────────────────────────

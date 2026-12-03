@@ -2,7 +2,7 @@
 //
 // Chart interaction logic for the WLC High Bay monitoring dashboard.
 // Embedded verbatim by particle_plus.py::generate_dashboard_html() immediately
-// after the data-constants block (TS, COUNTS, PM, DIST, LIVE_TS, etc.).
+// after the data-constants block (TS, COUNTS, PM, LIVE_TS, etc.).
 //
 // Zoom model: discrete step-based.
 //   Scroll wheel / trackpad steps the dropdown through 6 fixed time windows:
@@ -41,8 +41,8 @@ const RH_Y_RANGE = _rhVals.length
   : [0, 100];
 
 // ── Theme-aware Plotly layout ─────────────────────────────────────────────────
-// All four chart divs — iterated when the theme toggles.
-const CHART_IDS = ['chart-counts', 'chart-pm', 'chart-dist', 'chart-env'];
+// All chart divs — iterated when the theme toggles.
+const CHART_IDS = ['chart-counts', 'chart-pm', 'chart-env'];
 
 function _isLightTheme() {
   return document.documentElement.getAttribute('data-theme') === 'light';
@@ -119,11 +119,6 @@ function _themedTraces(traces) {
     return out;
   });
 }
-
-// Original bar colors of the size-distribution chart (its marker.color is an
-// array, one color per channel) — kept so re-renders can re-theme from source.
-const DIST_BASE_COLORS = (DIST[0] && DIST[0].marker && Array.isArray(DIST[0].marker.color))
-  ? DIST[0].marker.color.slice() : null;
 
 // The ISO 14644-1 reference-line greens are tuned for the dark background;
 // on white the lighter grades (ISO 5/6) are nearly invisible, so light mode
@@ -330,7 +325,7 @@ function updateStats(i) {
 }
 
 // ── Main render function ──────────────────────────────────────────────────────
-// Always reads the current dropdown value and renders all four charts to exactly
+// Always reads the current dropdown value and renders the charts to exactly
 // that time window.  The explicit xaxis.range guarantees the viewport snaps to
 // the clean selected window on every call — no drift possible.
 function filterAndRender() {
@@ -394,36 +389,6 @@ function filterAndRender() {
         }), PLOTLY_CFG)
     : Promise.resolve();
 
-  // ── Size distribution bar chart ───────────────────────────────────────────
-  // Bar colors, label and outline colors are baked into DIST by the generator;
-  // re-skin them to the current theme on every render.
-  if (DIST[0]) {
-    DIST[0].textfont = { color: _themeMuted(), size: 11 };
-    if (DIST[0].marker) {
-      DIST[0].marker.line = { color: _themeBorder(), width: 1 };
-      if (DIST_BASE_COLORS) DIST[0].marker.color = DIST_BASE_COLORS.map(_traceColor);
-    }
-  }
-  const _distMax    = (DIST[0] && DIST[0].y.length) ? Math.max(...DIST[0].y) : 100;
-  const _distLogMax = Math.log10(Math.max(_distMax, 1)) + 1.0;
-  const p3 = Plotly.react('chart-dist', DIST,
-    Object.assign({}, DARK, {
-      showlegend: false,
-      bargap:     0.3,
-      yaxis: Object.assign({}, DARK.yaxis, {
-        title:      'Counts',
-        type:       'log',
-        range:      [-0.5, _distLogMax],
-        autorange:  false,
-        fixedrange: true,
-        dtick:      1,  // One tick per order of magnitude
-      }),
-      xaxis: Object.assign({}, DARK.xaxis, {
-        title:      'Particle Size (μm)',
-        fixedrange: true,
-      }),
-    }), PLOTLY_CFG);
-
   // ── Environment chart (temperature + humidity) ────────────────────────────
   // TEMP_Y_RANGE / RH_Y_RANGE are pre-computed from the full dataset so neither
   // axis jumps when the time window changes.
@@ -478,7 +443,7 @@ function filterAndRender() {
 
   updateStats(i);
 
-  return Promise.all([p1, p2, p3, p4]);
+  return Promise.all([p1, p2, p4]);
 }
 
 // ── Date helpers ─────────────────────────────────────────────────────────────
