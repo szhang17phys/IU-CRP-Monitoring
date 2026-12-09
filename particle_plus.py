@@ -1590,12 +1590,14 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
   .stat-v.ok {{ color: var(--status-ok); }}
   .stat-v.warn {{ color: var(--status-warn); }}
   .stat-v.alert {{ color: var(--status-fault); }}
-  .notif-wrap {{ position: relative; align-self: center; margin-bottom: 0; }}
-  .notif-wrap {{ display: flex; align-items: center; gap: 6px; }}
+  .notif-wrap {{
+    position: relative; align-self: center; margin-bottom: 0;
+    display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+  }}
   .sound-toggle {{
-    height: 32px; padding: 5px 9px; border: 1px solid var(--border-color);
-    border-radius: 7px; background: var(--bg-card); color: var(--text-secondary);
-    font: 600 12px Arial, "Helvetica Neue", Helvetica, sans-serif;
+    height: 23px; padding: 2px 7px; border: 1px solid var(--border-color);
+    border-radius: 6px; background: var(--bg-card); color: var(--text-secondary);
+    font: 600 10px Arial, "Helvetica Neue", Helvetica, sans-serif;
     cursor: pointer; white-space: nowrap;
   }}
   .sound-toggle:hover {{ border-color: var(--accent-iu-light); color: var(--text-accent); }}
@@ -1631,9 +1633,6 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     display: inline-block;
 
     margin-left: 6px;
-
-    position: relative;
-    top: -2px;          /* fine tuning */
 
     flex-shrink: 0;
   }}
