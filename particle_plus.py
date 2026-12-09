@@ -1540,17 +1540,17 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 6px;
   }}
   .iso-channel-card {{
-    min-width: 0; padding: 6px 8px; border: 1px solid var(--border-color);
+    min-width: 0; padding: 5px 5px; border: 1px solid var(--border-color);
     border-top: 3px solid currentColor; border-radius: 7px;
     background: var(--bg-card); box-shadow: var(--card-shadow);
     display: flex; flex-direction: row; align-items: center;
     justify-content: space-between; gap: 4px; line-height: 1.1;
   }}
   .iso-channel-label {{
-    color: var(--text-secondary); font-size: 10px; letter-spacing: 0.2px;
+    color: var(--text-secondary); font-size: 11px; letter-spacing: 0.2px;
     text-transform: uppercase; white-space: nowrap;
   }}
-  .iso-channel-value {{ font-size: 12px; font-weight: bold; white-space: nowrap; }}
+  .iso-channel-value {{ font-size: 13px; font-weight: bold; white-space: nowrap; }}
   .chart-panel {{
     border-radius: 8px; padding: 14px 14px 6px; margin-bottom: 12px;
   }}
