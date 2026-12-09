@@ -1535,7 +1535,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     text-shadow: 0 0 14px color-mix(in srgb, currentColor 55%, transparent);
   }}
   .iso-channel-grid {{
-    flex: 0 1 315px; min-width: 285px;
+    flex: 0 1 378px; min-width: 342px;
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 6px;
   }}
