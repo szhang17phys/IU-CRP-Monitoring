@@ -1547,10 +1547,10 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     justify-content: space-between; gap: 4px; line-height: 1.1;
   }}
   .iso-channel-label {{
-    color: var(--text-secondary); font-size: 11px; letter-spacing: 0.2px;
+    color: var(--text-secondary); font-size: 14px; letter-spacing: 0.2px;
     text-transform: uppercase; white-space: nowrap;
   }}
-  .iso-channel-value {{ font-size: 13px; font-weight: bold; white-space: nowrap; }}
+  .iso-channel-value {{ font-size: 16px; font-weight: bold; white-space: nowrap; }}
   .chart-panel {{
     border-radius: 8px; padding: 14px 14px 6px; margin-bottom: 12px;
   }}
