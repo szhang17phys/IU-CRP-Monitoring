@@ -1027,9 +1027,9 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
                             if _channel_grade is not None else 'N/A')
             _iso_channel_cards.append(
                 f'<div class="iso-channel-card {_iso_tier_cls(_channel_grade)}">'
-                f'<div class="iso-channel-label">&ge;{_size_label} '
-                f'<span class="u">&micro;m</span></div>'
-                f'<div class="iso-channel-value">{_value_label}</div></div>')
+                f'<span class="iso-channel-label">&ge;{_size_label} '
+                f'<span class="u">&micro;m</span>:</span>'
+                f'<span class="iso-channel-value">{_value_label}</span></div>')
 
         # The overall badge is the worst (highest number) class required by
         # all applicable channels: all of them must pass a candidate class.
@@ -1277,8 +1277,8 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
         '<div class="iso-channel-grid">' + ''.join(_iso_channel_cards) + '</div>'
         if _iso_channel_cards else
         '<div class="iso-channel-grid"><div class="iso-channel-card iso-tier-na">'
-        '<div class="iso-channel-label">Channel status</div>'
-        '<div class="iso-channel-value">N/A</div></div></div>'
+        '<span class="iso-channel-label">Channel status:</span>'
+        '<span class="iso-channel-value">N/A</span></div></div>'
     )
 
     # ── connection banner ─────────────────────────────────────────────────────
@@ -1535,7 +1535,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     text-shadow: 0 0 14px color-mix(in srgb, currentColor 55%, transparent);
   }}
   .iso-channel-grid {{
-    flex: 2.2 1 330px; min-width: 0;
+    flex: 0 1 315px; min-width: 285px;
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 6px;
   }}
@@ -1543,14 +1543,14 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     min-width: 0; padding: 6px 8px; border: 1px solid var(--border-color);
     border-top: 3px solid currentColor; border-radius: 7px;
     background: var(--bg-card); box-shadow: var(--card-shadow);
-    display: flex; flex-direction: column; justify-content: center;
-    text-align: center; line-height: 1.1;
+    display: flex; flex-direction: row; align-items: center;
+    justify-content: space-between; gap: 4px; line-height: 1.1;
   }}
   .iso-channel-label {{
-    color: var(--text-secondary); font-size: 11px; letter-spacing: 0.5px;
+    color: var(--text-secondary); font-size: 10px; letter-spacing: 0.2px;
     text-transform: uppercase; white-space: nowrap;
   }}
-  .iso-channel-value {{ font-size: 16px; font-weight: bold; margin-top: 3px; white-space: nowrap; }}
+  .iso-channel-value {{ font-size: 12px; font-weight: bold; white-space: nowrap; }}
   .chart-panel {{
     border-radius: 8px; padding: 14px 14px 6px; margin-bottom: 12px;
   }}
@@ -1671,9 +1671,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     .header h1 {{ font-size: 15px; }}
     .row2 {{ flex-direction: column; }}
     .row2 .chart-panel {{ flex: 0 0 auto; width: 100%; }}
-    .iso-channel-grid {{ flex: 1 1 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }}
-    .iso-channel-label {{ font-size: 10px; }}
-    .iso-channel-value {{ font-size: 14px; }}
+    .iso-channel-grid {{ flex: 1 1 100%; min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }}
   }}
 </style>
 </head>

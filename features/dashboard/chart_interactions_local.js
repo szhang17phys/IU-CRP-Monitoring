@@ -252,7 +252,7 @@ function _binnedTraces(traces, binMs) {
     out.push({                       // max → dots riding above the line (peaks)
       x: b.x, y: b.max, name: tr.name + ' (peak)',
       type: 'scatter', mode: 'markers',
-      marker: { color: color, size: 5 },
+      marker: { color: color, size: 7 },
       legendgroup: tr.name, showlegend: false,
     });
   });
@@ -408,6 +408,10 @@ function filterAndRender() {
               autorange:  false,
               fixedrange: true,
               dtick:      1,  // One tick per order of magnitude
+              tickmode:   'array',
+              tickvals:   Array.from({ length: 13 }, (_, e) => 10 ** e),
+              ticktext:   Array.from({ length: 13 }, (_, e) =>
+                e === 0 ? '1' : e === 1 ? '10' : '10<sup>' + e + '</sup>'),
             }),
             xaxis:  Object.assign({}, DARK.xaxis, { title: '' }, xBounds, xRange),
             shapes: gaps,
@@ -432,20 +436,22 @@ function filterAndRender() {
   const tempBin = binByTime(LIVE_TS.slice(livei), TEMP_F.slice(livei),  ENV_BIN_MS);
   const rhBin   = binByTime(LIVE_TS.slice(livei), RH_VALS.slice(livei), ENV_BIN_MS);
 
-  // Temperature = vermillion family, humidity = blue family; _traceColor()
-  // swaps in the darker light-mode variant of each on white backgrounds.
-  const tempCol = _traceColor('#D55E00');
-  const rhCol   = _traceColor('#0072B2');
+  // Theme-aware red for temperature and blue for humidity, with enough
+  // contrast in both light and dark modes.
+  const tempCol = _isLightTheme() ? '#cf222e' : '#ff6b6b';
+  const rhCol   = _isLightTheme() ? '#0969da' : '#58a6ff';
   const p4 = Plotly.react('chart-env', [
     { x: tempBin.x, y: tempBin.y, name: 'Temperature (°F)',
-      type: 'scatter', mode: 'markers',
-      marker: { color: tempCol, size: 5 },
+      type: 'scatter', mode: 'lines+markers',
+      line: { color: tempCol, width: 2, dash: 'dash' },
+      marker: { color: tempCol, size: 7 },
       error_y: IS_LIGHTHOUSE ? undefined : { type: 'constant', value: 0.36, color: _rgba(tempCol, 0.7),
                  thickness: 1, width: 2 },
       yaxis: 'y' },
     { x: rhBin.x, y: rhBin.y, name: 'Humidity (%)',
-      type: 'scatter', mode: 'markers',
-      marker: { color: rhCol, size: 5 },
+      type: 'scatter', mode: 'lines+markers',
+      line: { color: rhCol, width: 2, dash: 'dash' },
+      marker: { color: rhCol, size: 7 },
       error_y: IS_LIGHTHOUSE ? undefined : { type: 'constant', value: 1, color: _rgba(rhCol, 0.7),
                  thickness: 1, width: 2 },
       yaxis: 'y2' },
@@ -454,12 +460,18 @@ function filterAndRender() {
     xaxis:  Object.assign({}, DARK.xaxis, { title: '' }, envBounds, envRange),
     yaxis:  Object.assign({}, DARK.yaxis, {
       title:      'Temperature (°F)',
+      title_font: Object.assign({}, DARK.yaxis.title_font, { color: tempCol }),
+      tickfont:   Object.assign({}, DARK.yaxis.tickfont, { color: tempCol }),
+      linecolor:  tempCol, tickcolor: tempCol, showline: true,
       autorange:  false,
       range:      TEMP_Y_RANGE,
       fixedrange: true,
     }),
     yaxis2: Object.assign({}, DARK.yaxis, {
       title:      { text: 'Humidity (%)', standoff: 15 },
+      title_font: Object.assign({}, DARK.yaxis.title_font, { color: rhCol }),
+      tickfont:   Object.assign({}, DARK.yaxis.tickfont, { color: rhCol }),
+      linecolor:  rhCol, tickcolor: rhCol, showline: true,
       overlaying: 'y', side: 'right',
       autorange:  false,
       range:      RH_Y_RANGE,
@@ -469,7 +481,13 @@ function filterAndRender() {
 
   updateStats(i);
 
-  return Promise.all([p1, p2, p4]);
+  return Promise.all([p1, p2, p4]).then(function () {
+    // Plotly.js 2.27 does not expose font weight on axis tickfont; set it on
+    // rendered tick labels so it persists after every chart refresh.
+    document.querySelectorAll(
+      '#chart-counts .xtick text, #chart-counts .ytick text, #chart-env .xtick text'
+    ).forEach(function (tick) { tick.style.fontWeight = '700'; });
+  });
 }
 
 // ── Date helpers ─────────────────────────────────────────────────────────────
