@@ -962,10 +962,10 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     ''' if local else ''
 
     # ── ISO 14644-1:2015 classification ───────────────────────────────────────
-    # Keyed by (class, size_um) → max cumulative particles/m³.
-    # Only sizes with defined limits at each class are included.
-    # ISO 7-9 have no ≥0.3 µm limit, so exceeding ISO 6 at 0.3 µm does NOT
-    # make the room "ISO 9" — it only disqualifies ISO 1-6 at that size.
+    # Keyed by (class, size_um) → max cumulative particles/m³. Intermediate
+    # instrument sizes within 0.1–5 µm use Annex E's permitted concentration
+    # formula. ISO 7–9 have no ≥0.3 µm limit, so that channel cannot disqualify
+    # them; channels above 5 µm are outside this classification table.
     _ISO_FULL = {
         (3, 0.3): 102,       (3, 0.5): 35,        (3, 1.0): 8,
         (4, 0.3): 1020,      (4, 0.5): 352,        (4, 1.0): 83,
@@ -975,11 +975,39 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
         (8,       0.5): 3520000,   (8, 1.0): 832000,   (8, 5.0): 29300,
         (9,       0.5): 35200000,  (9, 1.0): 8320000,  (9, 5.0): 293000,
     }
+    def _iso_limit(cls, size_um):
+        """Return the cumulative ISO limit for a channel, or None if N/A."""
+        size = round(float(size_um), 1)
+        explicit = _ISO_FULL.get((cls, size))
+        if explicit is not None:
+            return explicit
+        # Annex E formula applies to intermediate sizes not listed in Table 1.
+        # Do not infer limits for a listed size that has no limit for this class.
+        if 0.1 < size <= 5.0 and size not in (0.2, 0.3, 0.5, 1.0, 5.0):
+            return round((10 ** cls) * (0.1 / size) ** 2.08)
+        return None
+
+    def _iso_tier_cls(grade):
+        if grade is None:
+            return 'iso-tier-na'
+        if grade <= 4:
+            return 'iso-tier-green'
+        if grade <= 6:
+            return 'iso-tier-lightgreen'
+        if grade == 7:
+            return 'iso-tier-yellow'
+        if grade == 8:
+            return 'iso-tier-orange'
+        return 'iso-tier-red'
+
     _latest_rec = next((r for r in reversed(recent)), None)
-    _iso_class  = None
+    _iso_class = None
+    _iso_channel_cards = []
+    _iso_grade_by_size = {}
+    _measured = []
     if _latest_rec:
-        # Use cumulative (sum) counts — the standard specifies ≥ particle size
-        _measured = {}
+        # Compare cumulative concentrations (particles ≥ threshold) for every
+        # channel that has a limit at the candidate ISO class.
         for _ci in range(1, 7):
             try:
                 _sz = round(float(ch_sizes.get(_ci, '')), 1)
@@ -987,34 +1015,35 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
                 continue
             _conc = sf(_latest_rec.get(f'ch{_ci}_sum_m3'))
             if _conc is not None:
-                _measured[_sz] = _conc
+                _measured.append((_ci, _sz, _conc))
 
-        # Find the most stringent (lowest-numbered) class where every channel
-        # with a defined limit at that class meets its limit.
-        for _cls in range(1, 10):
-            _applicable = [(sz, lim) for (c, sz), lim in _ISO_FULL.items()
-                           if c == _cls and sz in _measured]
-            if not _applicable:
-                continue
-            if all(_measured[sz] <= lim for sz, lim in _applicable):
+        for _ci, _sz, _conc in _measured:
+            _channel_grade = next((c for c in range(3, 10)
+                                   if _iso_limit(c, _sz) is not None
+                                   and _conc <= _iso_limit(c, _sz)), None)
+            _iso_grade_by_size[_sz] = _channel_grade
+            _size_label = f'{_sz:g}'
+            _value_label = (f'ISO&nbsp;{_channel_grade}'
+                            if _channel_grade is not None else 'N/A')
+            _iso_channel_cards.append(
+                f'<div class="iso-channel-card {_iso_tier_cls(_channel_grade)}">'
+                f'<div class="iso-channel-label">&ge;{_size_label} '
+                f'<span class="u">&micro;m</span></div>'
+                f'<div class="iso-channel-value">{_value_label}</div></div>')
+
+        # The overall badge is the worst (highest number) class required by
+        # all applicable channels: all of them must pass a candidate class.
+        for _cls in range(3, 10):
+            _applicable = [(_conc, _iso_limit(_cls, _sz))
+                           for _ci, _sz, _conc in _measured
+                           if _iso_limit(_cls, _sz) is not None]
+            if _applicable and all(_conc <= _limit
+                                   for _conc, _limit in _applicable):
                 _iso_class = _cls
                 break
 
-    # Indicator color comes from the theme-aware status classes (CSS variables).
-    # Tent target is ISO 8: green when comfortably inside (ISO 7 or better),
-    # orange when AT the ISO 8 limit (approaching bad), red when worse (ISO 9+).
-    if _iso_class is None:
-        _iso_cls   = 'status-mute'
-        _iso_label = 'ISO —'
-    elif _iso_class <= 7:
-        _iso_cls   = 'status-ok'
-        _iso_label = f'ISO&nbsp;{_iso_class}'
-    elif _iso_class == 8:
-        _iso_cls   = 'status-warn'
-        _iso_label = f'ISO&nbsp;{_iso_class}'
-    else:
-        _iso_cls   = 'status-fault'
-        _iso_label = f'ISO&nbsp;{_iso_class}'
+    _iso_cls = _iso_tier_cls(_iso_class)
+    _iso_label = f'ISO&nbsp;{_iso_class}' if _iso_class is not None else 'ISO —'
 
     # Bold the chart reference line of the CURRENT ISO class so the right-side
     # labels show at a glance which level the room is in right now.
@@ -1210,10 +1239,8 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
 
     # ── counts/m³ row with the ISO class indicator on its right ──────────────
     # Cumulative (≥ size) concentrations from the latest sample, plus the big
-    # ISO 14644-1 numeral. Count cards take the color of the room's overall
-    # ISO class (same tiering as the ISO card: ≤7 green, 8 orange, ≥9 red) so
-    # the whole row reads consistently — per user, a value is only "orange" if
-    # the room is actually at ISO 8, not by per-channel equivalents.
+    # ISO 14644-1 numeral. ISO colors follow the class palette in the dashboard
+    # legend; environmental cards retain their separate operating bands.
     def _count_card(label, conc, cls):
         val = f'{conc:,.0f}' if conc is not None else '&mdash;'
         return (
@@ -1226,21 +1253,32 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
 
     secondary_size = 0.7 if LIGHTHOUSE else 0.3
     secondary_count = cumulative_at(_latest_rec, secondary_size) if _latest_rec else None
-    counts_cards_html = (
+    _p05_cls = _iso_tier_cls(_iso_grade_by_size.get(0.5))
+    _secondary_cls = _iso_tier_cls(_iso_grade_by_size.get(secondary_size))
+    count_cards_html = (
         _count_card(
             'Latest &#8805;0.5 <span class="u">&micro;m</span>',
             _p05_now,
-            _iso_cls
+            _p05_cls
         ) +
         _count_card(
             f'Latest &#8805;{secondary_size:.1f} <span class="u">&micro;m</span>',
             secondary_count,
-            _iso_cls
-        ) +
+            _secondary_cls
+        )
+    )
+    iso_class_card_html = (
         f'<div class="card iso-card {_iso_cls}">'
         f'<div class="card-label">Current ISO Class</div>'
         f'<span class="iso-card-val">{_iso_label}</span>'
         f'</div>'
+    )
+    iso_channel_cards_html = (
+        '<div class="iso-channel-grid">' + ''.join(_iso_channel_cards) + '</div>'
+        if _iso_channel_cards else
+        '<div class="iso-channel-grid"><div class="iso-channel-card iso-tier-na">'
+        '<div class="iso-channel-label">Channel status</div>'
+        '<div class="iso-channel-value">N/A</div></div></div>'
     )
 
     # ── connection banner ─────────────────────────────────────────────────────
@@ -1295,6 +1333,11 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     --status-warn:       #db6d28;
     --status-fault:      #f85149;
     --status-info:       #58a6ff;
+    --iso-green:         #3fb950;
+    --iso-lightgreen:    #9ccc65;
+    --iso-yellow:        #f2cc60;
+    --iso-orange:        #f0883e;
+    --iso-red:           #f85149;
     --plot-bg:           #0d1117;
     --plot-grid:         #21262d;
     --card-shadow:       0 1px 3px rgba(0,0,0,0.4);
@@ -1315,6 +1358,11 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     --status-warn:       #bc4c00;
     --status-fault:      #cf222e;
     --status-info:       #0969da;
+    --iso-green:         #1a7f37;
+    --iso-lightgreen:    #75a843;
+    --iso-yellow:        #9a6700;
+    --iso-orange:        #bc4c00;
+    --iso-red:           #cf222e;
     --plot-bg:           #ffffff;
     --plot-grid:         #e8ecf0;
     --card-shadow:       0 1px 3px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.04);
@@ -1445,6 +1493,12 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
   .status-fault {{ color: var(--status-fault); }}
   .status-info  {{ color: var(--status-info); }}
   .status-mute  {{ color: var(--text-secondary); }}
+  .iso-tier-green {{ color: var(--iso-green); }}
+  .iso-tier-lightgreen {{ color: var(--iso-lightgreen); }}
+  .iso-tier-yellow {{ color: var(--iso-yellow); }}
+  .iso-tier-orange {{ color: var(--iso-orange); }}
+  .iso-tier-red {{ color: var(--iso-red); }}
+  .iso-tier-na {{ color: var(--text-secondary); }}
   /* unit glyphs inside uppercased labels — CSS uppercase turns µ into Greek
      capital Mu (renders as "M"), so units opt out of the transform */
   .u {{ text-transform: none; }}
@@ -1456,10 +1510,10 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     transition: background-color 0.2s ease, border-color 0.2s ease,
                 box-shadow 0.2s ease, color 0.2s ease;
   }}
-  .cards {{ display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }}
+  .cards {{ display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; margin-bottom: 12px; }}
   .card {{
-    flex: 1; min-width: 120px;
-    border-radius: 7px; padding: 10px 14px;
+    flex: 1 1 132px; min-width: 108px;
+    border-radius: 7px; padding: 8px 10px;
   }}
   .card .card-label {{
     font-size: 14px; color: var(--text-secondary); text-transform: uppercase;
@@ -1480,6 +1534,23 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     font-size: 28px; font-weight: bold; letter-spacing: 2px; line-height: 1;
     text-shadow: 0 0 14px color-mix(in srgb, currentColor 55%, transparent);
   }}
+  .iso-channel-grid {{
+    flex: 2.2 1 330px; min-width: 0;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 6px;
+  }}
+  .iso-channel-card {{
+    min-width: 0; padding: 6px 8px; border: 1px solid var(--border-color);
+    border-top: 3px solid currentColor; border-radius: 7px;
+    background: var(--bg-card); box-shadow: var(--card-shadow);
+    display: flex; flex-direction: column; justify-content: center;
+    text-align: center; line-height: 1.1;
+  }}
+  .iso-channel-label {{
+    color: var(--text-secondary); font-size: 11px; letter-spacing: 0.5px;
+    text-transform: uppercase; white-space: nowrap;
+  }}
+  .iso-channel-value {{ font-size: 16px; font-weight: bold; margin-top: 3px; white-space: nowrap; }}
   .chart-panel {{
     border-radius: 8px; padding: 14px 14px 6px; margin-bottom: 12px;
   }}
@@ -1600,6 +1671,9 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     .header h1 {{ font-size: 15px; }}
     .row2 {{ flex-direction: column; }}
     .row2 .chart-panel {{ flex: 0 0 auto; width: 100%; }}
+    .iso-channel-grid {{ flex: 1 1 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }}
+    .iso-channel-label {{ font-size: 10px; }}
+    .iso-channel-value {{ font-size: 14px; }}
   }}
 </style>
 </head>
@@ -1632,7 +1706,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
 
 {conn_banner}
 
-<div class="cards">{counts_cards_html}{env_cards_html}</div>
+<div class="cards">{count_cards_html}{iso_class_card_html}{iso_channel_cards_html}{env_cards_html}</div>
 
 <div class="stats-strip">
   {flag_stats_html}
