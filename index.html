@@ -275,6 +275,15 @@
   .stat-v.warn { color: var(--status-warn); }
   .stat-v.alert { color: var(--status-fault); }
   .notif-wrap { position: relative; align-self: center; margin-bottom: 0; }
+  .notif-wrap { display: flex; align-items: center; gap: 6px; }
+  .sound-toggle {
+    height: 32px; padding: 5px 9px; border: 1px solid var(--border-color);
+    border-radius: 7px; background: var(--bg-card); color: var(--text-secondary);
+    font: 600 12px Arial, "Helvetica Neue", Helvetica, sans-serif;
+    cursor: pointer; white-space: nowrap;
+  }
+  .sound-toggle:hover { border-color: var(--accent-iu-light); color: var(--text-accent); }
+  .sound-toggle.enabled { color: var(--status-ok); border-color: currentColor; }
   .notif-btn {
     background: var(--bg-card);
     border: 2px solid var(--border-color);
@@ -394,8 +403,8 @@
       <label>Time Range</label>
       <select id="sel-range" onchange="filterAndRender()"><option value="30">Last 30 min</option><option value="60">Last 1 hr</option><option value="120">Last 2 hr</option><option value="180">Last 3 hr</option><option value="360">Last 6 hr</option><option value="720">Last 12 hr</option><option value="1440" selected>Last 24 hr</option><option value="2880">Last 2 days</option><option value="4320">Last 3 days</option><option value="10080">Last 7 days</option></select>
     </div>
-    <div class="updated">Last Data Updated: 2026-12-09 16:36:18</div>
-    <div class="notif-wrap"><button class="notif-btn" onclick="document.getElementById('notif-drop').classList.toggle('open')">⊙ ALERTS <span class="status-dot status-fault"></span></button><div class="notif-drop" id="notif-drop"><div class="notif-hdr">⊙ SYSTEM STATUS</div><div class="notif-row ni-alert">● Last sample: 2026-12-03 14:34:24 (6 day(s) ago)</div><div class="notif-row ni-warn">▲ ISO class: ISO 8 — at the ISO 8 target limit</div><div class="notif-row ni-ok">● ≥0.5µm 337,608/m³ — within ISO 8</div><div class="notif-row ni-ok">● Laser: OK</div><div class="notif-row ni-ok">● Flow sensor: OK</div><div class="notif-row ni-ok">● RH 39% — nominal</div><div class="notif-row ni-ok">● Temp 21.6°C / 71°F — nominal</div><div class="notif-row ni-mute">○ No alerts emailed in last 24 hr</div></div></div>
+    <div class="updated">Last Data Updated: 2026-12-09 16:58:00</div>
+    <div class="notif-wrap"><button class="notif-btn" onclick="document.getElementById('notif-drop').classList.toggle('open')">⊙ ALERTS <span class="status-dot status-fault"></span></button><button id="sound-toggle" class="sound-toggle" type="button" aria-pressed="false" title="Enable audible alerts">Sound off</button><div class="notif-drop" id="notif-drop"><div class="notif-hdr">⊙ SYSTEM STATUS</div><div class="notif-row ni-alert">● Last sample: 2026-12-03 14:34:24 (6 day(s) ago)</div><div class="notif-row ni-warn">▲ ISO class: ISO 8 — at the ISO 8 target limit</div><div class="notif-row ni-ok">● ≥0.5µm 337,608/m³ — within ISO 8</div><div class="notif-row ni-ok">● Laser: OK</div><div class="notif-row ni-ok">● Flow sensor: OK</div><div class="notif-row ni-ok">● RH 39% — nominal</div><div class="notif-row ni-ok">● Temp 21.6°C / 71°F — nominal</div><div class="notif-row ni-mute">○ No alerts emailed in last 24 hr</div></div></div>
     <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle color theme">
       <span class="tt-light">&#9728;&nbsp; Light</span><span class="tt-dark">&#9790;&nbsp; Dark</span>
     </button>
@@ -442,6 +451,7 @@ const RH_VALS  = [31.4, 31.4, 31.4, 31.4, 31.9, 32.07, 32.23, 32.07, 32.07, 32.0
 const ISO_LINES = [{"y": 3520, "label": "ISO\u00a05", "color": "#81c784", "width": 1.5, "dash": "dash", "bold": false}, {"y": 35200, "label": "ISO\u00a06", "color": "#2ecc71", "width": 1.5, "dash": "dash", "bold": false}, {"y": 352000, "label": "ISO\u00a07", "color": "#27ae60", "width": 1.5, "dash": "dash", "bold": false}, {"y": 3520000, "label": "ISO\u00a08", "color": "#1e8449", "width": 2.5, "dash": "dash", "bold": true}, {"y": 35200000, "label": "ISO\u00a09", "color": "#115f2e", "width": 1.5, "dash": "dash", "bold": false}];
 const IS_LOCAL  = false;
 const IS_LIGHTHOUSE = true;
+let ACTIVE_ALERT_KEYS = ["last_sample"];
 </script>
 <script>
 /* chart_interactions.js — embedded by particle_plus.py::generate_dashboard_html() */
@@ -1140,7 +1150,33 @@ function _refreshNow() {
   _saveTimeRange();
   _saveBinSize();
   if (_refreshTimer) { clearInterval(_refreshTimer); _refreshTimer = null; }
-  setTimeout(function () { window.location.reload(); }, 450);
+  var reload = function (delay) {
+    setTimeout(function () { window.location.reload(); }, delay);
+  };
+  // Check the latest published page before navigating away. This lets a
+  // user-enabled AudioContext play the three short beeps while this page is
+  // still active, before the normal dashboard refresh reloads it.
+  var checkUrl = new URL(window.location.href);
+  checkUrl.searchParams.set('_alert_check', Date.now());
+  fetch(checkUrl.href, { cache: 'no-store' })
+    .then(function (response) { return response.text(); })
+    .then(function (html) {
+      var match = html.match(/(?:const|let) ACTIVE_ALERT_KEYS\s*=\s*(\[[^;]*\]);/);
+      if (!match) { reload(450); return; }
+      try {
+        var previous = ACTIVE_ALERT_KEYS.slice().sort().join('|');
+        ACTIVE_ALERT_KEYS = JSON.parse(match[1]);
+        var current = ACTIVE_ALERT_KEYS.slice().sort().join('|');
+        var soundEnabled = localStorage.getItem(_ALERT_SOUND_KEY) === '1';
+        if (!current) _checkAlertSound(false);
+        else if (current !== previous && soundEnabled) {
+          reload(_checkAlertSound(true) ? 1100 : 450);
+          return;
+        }
+      } catch (e) { /* keep the regular refresh if storage/parsing fails */ }
+      reload(450);
+    })
+    .catch(function () { reload(450); });
 }
 
 function _autoRefreshTick() {
@@ -1264,6 +1300,95 @@ function _attachThemeToggle() {
   });
 }
 
+// Browser audio requires a user gesture. The Sound off/on button both arms
+// the AudioContext and lets the viewer control whether alert beeps are heard.
+const _ALERT_SOUND_KEY = 'wlc-alert-sound-enabled';
+const _ALERT_SOUND_LAST_KEY = 'wlc-alert-sound-last';
+let _alertAudioContext = null;
+
+function _unlockAlertAudio() {
+  const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextCtor) return;
+  try {
+    if (!_alertAudioContext) _alertAudioContext = new AudioContextCtor();
+    const resumed = _alertAudioContext.resume();
+    if (resumed && typeof resumed.catch === 'function') resumed.catch(function () {});
+  } catch (e) { /* audio may be unavailable */ }
+}
+
+function _playThreeAlertBeeps() {
+  const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextCtor) return;
+  try {
+    if (!_alertAudioContext) _alertAudioContext = new AudioContextCtor();
+    const ctx = _alertAudioContext;
+    const schedule = function () {
+      const start = ctx.currentTime + 0.03;
+      for (let i = 0; i < 3; i++) {
+        const at = start + i * 0.32;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, at);
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.16, at + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(at); osc.stop(at + 0.17);
+      }
+    };
+    const resumed = ctx.resume();
+    if (resumed && typeof resumed.then === 'function') resumed.then(schedule).catch(function () {});
+    else schedule();
+  } catch (e) { /* audio may be unavailable or blocked by the browser */ }
+}
+
+function _checkAlertSound(playIfNew) {
+  const keys = ACTIVE_ALERT_KEYS.slice().sort();
+  const signature = keys.join('|');
+  try {
+    const previous = localStorage.getItem(_ALERT_SOUND_LAST_KEY) || '';
+    if (!signature) {
+      localStorage.setItem(_ALERT_SOUND_LAST_KEY, '');
+      return false;
+    }
+    if (signature !== previous && playIfNew) {
+      const previousKeys = previous ? previous.split('|') : [];
+      const hasNewAlert = keys.some(function (key) { return previousKeys.indexOf(key) < 0; });
+      localStorage.setItem(_ALERT_SOUND_LAST_KEY, signature);
+      if (hasNewAlert) {
+        _playThreeAlertBeeps();
+        return true;
+      }
+    }
+  } catch (e) { /* storage may be disabled */ }
+  return false;
+}
+
+function _attachAlertSound() {
+  const button = document.getElementById('sound-toggle');
+  if (!button) return;
+  let enabled = false;
+  try { enabled = localStorage.getItem(_ALERT_SOUND_KEY) === '1'; } catch (e) {}
+  const updateButton = function () {
+    button.textContent = enabled ? 'Sound on' : 'Sound off';
+    button.classList.toggle('enabled', enabled);
+    button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    button.title = enabled ? 'Disable audible alerts' : 'Enable audible alerts';
+  };
+  updateButton();
+  _checkAlertSound(enabled);
+  button.addEventListener('click', function () {
+    enabled = !enabled;
+    try { localStorage.setItem(_ALERT_SOUND_KEY, enabled ? '1' : '0'); } catch (e) {}
+    updateButton();
+    if (enabled) {
+      _unlockAlertAudio();
+      _checkAlertSound(true);
+    }
+  });
+}
+
 // ── Initial render ────────────────────────────────────────────────────────────
 _restoreTimeRange();   // keep the user's zoom level across reloads
 _attachBinControl();   // inject the Bin dropdown before the first render
@@ -1276,6 +1401,7 @@ window._attachRelayoutListeners();
 window._attachZoomOutButtonListeners();
 // Wire up the dark/light theme toggle button in the header.
 _attachThemeToggle();
+_attachAlertSound();
 // Inject the refresh control and start the 60 s auto-refresh.
 _attachRefreshControl();
 window.addEventListener('beforeunload', function() {

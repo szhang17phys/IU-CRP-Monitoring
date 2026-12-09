@@ -693,7 +693,33 @@ function _refreshNow() {
   _saveTimeRange();
   _saveBinSize();
   if (_refreshTimer) { clearInterval(_refreshTimer); _refreshTimer = null; }
-  setTimeout(function () { window.location.reload(); }, 450);
+  var reload = function (delay) {
+    setTimeout(function () { window.location.reload(); }, delay);
+  };
+  // Check the latest published page before navigating away. This lets a
+  // user-enabled AudioContext play the three short beeps while this page is
+  // still active, before the normal dashboard refresh reloads it.
+  var checkUrl = new URL(window.location.href);
+  checkUrl.searchParams.set('_alert_check', Date.now());
+  fetch(checkUrl.href, { cache: 'no-store' })
+    .then(function (response) { return response.text(); })
+    .then(function (html) {
+      var match = html.match(/(?:const|let) ACTIVE_ALERT_KEYS\s*=\s*(\[[^;]*\]);/);
+      if (!match) { reload(450); return; }
+      try {
+        var previous = ACTIVE_ALERT_KEYS.slice().sort().join('|');
+        ACTIVE_ALERT_KEYS = JSON.parse(match[1]);
+        var current = ACTIVE_ALERT_KEYS.slice().sort().join('|');
+        var soundEnabled = localStorage.getItem(_ALERT_SOUND_KEY) === '1';
+        if (!current) _checkAlertSound(false);
+        else if (current !== previous && soundEnabled) {
+          reload(_checkAlertSound(true) ? 1100 : 450);
+          return;
+        }
+      } catch (e) { /* keep the regular refresh if storage/parsing fails */ }
+      reload(450);
+    })
+    .catch(function () { reload(450); });
 }
 
 function _autoRefreshTick() {
@@ -817,6 +843,95 @@ function _attachThemeToggle() {
   });
 }
 
+// Browser audio requires a user gesture. The Sound off/on button both arms
+// the AudioContext and lets the viewer control whether alert beeps are heard.
+const _ALERT_SOUND_KEY = 'wlc-alert-sound-enabled';
+const _ALERT_SOUND_LAST_KEY = 'wlc-alert-sound-last';
+let _alertAudioContext = null;
+
+function _unlockAlertAudio() {
+  const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextCtor) return;
+  try {
+    if (!_alertAudioContext) _alertAudioContext = new AudioContextCtor();
+    const resumed = _alertAudioContext.resume();
+    if (resumed && typeof resumed.catch === 'function') resumed.catch(function () {});
+  } catch (e) { /* audio may be unavailable */ }
+}
+
+function _playThreeAlertBeeps() {
+  const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextCtor) return;
+  try {
+    if (!_alertAudioContext) _alertAudioContext = new AudioContextCtor();
+    const ctx = _alertAudioContext;
+    const schedule = function () {
+      const start = ctx.currentTime + 0.03;
+      for (let i = 0; i < 3; i++) {
+        const at = start + i * 0.32;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, at);
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.16, at + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(at); osc.stop(at + 0.17);
+      }
+    };
+    const resumed = ctx.resume();
+    if (resumed && typeof resumed.then === 'function') resumed.then(schedule).catch(function () {});
+    else schedule();
+  } catch (e) { /* audio may be unavailable or blocked by the browser */ }
+}
+
+function _checkAlertSound(playIfNew) {
+  const keys = ACTIVE_ALERT_KEYS.slice().sort();
+  const signature = keys.join('|');
+  try {
+    const previous = localStorage.getItem(_ALERT_SOUND_LAST_KEY) || '';
+    if (!signature) {
+      localStorage.setItem(_ALERT_SOUND_LAST_KEY, '');
+      return false;
+    }
+    if (signature !== previous && playIfNew) {
+      const previousKeys = previous ? previous.split('|') : [];
+      const hasNewAlert = keys.some(function (key) { return previousKeys.indexOf(key) < 0; });
+      localStorage.setItem(_ALERT_SOUND_LAST_KEY, signature);
+      if (hasNewAlert) {
+        _playThreeAlertBeeps();
+        return true;
+      }
+    }
+  } catch (e) { /* storage may be disabled */ }
+  return false;
+}
+
+function _attachAlertSound() {
+  const button = document.getElementById('sound-toggle');
+  if (!button) return;
+  let enabled = false;
+  try { enabled = localStorage.getItem(_ALERT_SOUND_KEY) === '1'; } catch (e) {}
+  const updateButton = function () {
+    button.textContent = enabled ? 'Sound on' : 'Sound off';
+    button.classList.toggle('enabled', enabled);
+    button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    button.title = enabled ? 'Disable audible alerts' : 'Enable audible alerts';
+  };
+  updateButton();
+  _checkAlertSound(enabled);
+  button.addEventListener('click', function () {
+    enabled = !enabled;
+    try { localStorage.setItem(_ALERT_SOUND_KEY, enabled ? '1' : '0'); } catch (e) {}
+    updateButton();
+    if (enabled) {
+      _unlockAlertAudio();
+      _checkAlertSound(true);
+    }
+  });
+}
+
 // ── Initial render ────────────────────────────────────────────────────────────
 _restoreTimeRange();   // keep the user's zoom level across reloads
 _attachBinControl();   // inject the Bin dropdown before the first render
@@ -829,6 +944,7 @@ window._attachRelayoutListeners();
 window._attachZoomOutButtonListeners();
 // Wire up the dark/light theme toggle button in the header.
 _attachThemeToggle();
+_attachAlertSound();
 // Inject the refresh control and start the 60 s auto-refresh.
 _attachRefreshControl();
 window.addEventListener('beforeunload', function() {

@@ -1215,6 +1215,20 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     if not _email_sent:
         _notif_rows.append(('mute', '○ No alerts emailed in last 24 hr'))
 
+    # Stable alert keys prevent a changing reading or age label from sounding
+    # repeatedly while the same underlying alert remains active.
+    _alert_key_prefixes = (
+        ('Last sample', 'last_sample'), ('ISO class', 'iso_class'),
+        ('≥0.5µm', 'particle_05'), ('≥0.3µm', 'particle_03'),
+        ('Laser', 'laser_fault'), ('Flow sensor', 'flow_fault'),
+        ('RH ', 'humidity'), ('Temp ', 'temperature'),
+    )
+    _active_alert_keys = sorted({
+        key for severity, message in _notif_rows if severity == 'alert'
+        for prefix, key in _alert_key_prefixes
+        if message.lstrip('▲●○ ').startswith(prefix)
+    })
+
     # Build HTML rows
     _css_map = {'ok': 'ni-ok', 'warn': 'ni-warn', 'alert': 'ni-alert',
                 'email': 'ni-email', 'info': 'ni-info', 'mute': 'ni-mute'}
@@ -1229,6 +1243,8 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
         '<div class="notif-wrap">'
         f'<button class="notif-btn" onclick="document.getElementById(\'notif-drop\').classList.toggle(\'open\')">'
         f'\u2299\u00a0ALERTS{_dot_html}</button>'
+        '<button id="sound-toggle" class="sound-toggle" type="button" '
+        'aria-pressed="false" title="Enable audible alerts">Sound off</button>'
         '<div class="notif-drop" id="notif-drop">'
         '<div class="notif-hdr">\u2299\u00a0SYSTEM\u00a0STATUS</div>'
         + ''.join(
@@ -1575,6 +1591,15 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
   .stat-v.warn {{ color: var(--status-warn); }}
   .stat-v.alert {{ color: var(--status-fault); }}
   .notif-wrap {{ position: relative; align-self: center; margin-bottom: 0; }}
+  .notif-wrap {{ display: flex; align-items: center; gap: 6px; }}
+  .sound-toggle {{
+    height: 32px; padding: 5px 9px; border: 1px solid var(--border-color);
+    border-radius: 7px; background: var(--bg-card); color: var(--text-secondary);
+    font: 600 12px Arial, "Helvetica Neue", Helvetica, sans-serif;
+    cursor: pointer; white-space: nowrap;
+  }}
+  .sound-toggle:hover {{ border-color: var(--accent-iu-light); color: var(--text-accent); }}
+  .sound-toggle.enabled {{ color: var(--status-ok); border-color: currentColor; }}
   .notif-btn {{
     background: var(--bg-card);
     border: 2px solid var(--border-color);
@@ -1742,6 +1767,7 @@ const RH_VALS  = {rh_js};
 const ISO_LINES = {iso_lines_js};
 const IS_LOCAL  = {is_local_js};
 const IS_LIGHTHOUSE = {json.dumps(LIGHTHOUSE)};
+let ACTIVE_ALERT_KEYS = {json.dumps(_active_alert_keys)};
 </script>
 <script>
 /* chart_interactions.js — embedded by particle_plus.py::generate_dashboard_html() */
