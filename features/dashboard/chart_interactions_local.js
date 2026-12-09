@@ -775,7 +775,7 @@ function _attachRefreshControl() {
     '.wlc-refresh-btn.spinning svg{animation:wlc-spin .6s linear infinite}' +
     // Larger, more readable "Last pushed" label (overrides the .updated rule
     // from particle_plus.py, which is left untouched).
-    '.updated{font-size:14px}';
+    '.updated{font-size:14px;align-self:flex-end;display:flex;align-items:center}';
   document.head.appendChild(css);
 
   var wrap = document.createElement('div');
@@ -809,6 +809,7 @@ function _attachRefreshControl() {
     if (h >= 16 && h <= 60) {            // sanity-bound the measurement
       btn.style.width  = h + 'px';
       btn.style.height = h + 'px';
+      if (updated) updated.style.height = h + 'px';
       var svg = btn.querySelector('svg');
       if (svg) {
         var icon = Math.round(h * 0.55);  // keep the glyph proportional

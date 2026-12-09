@@ -1478,7 +1478,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
     flex-wrap: wrap; margin-bottom: 14px;
   }}
   /* controls cluster lives inside the blue header — labels/text go light */
-  .header .controls {{ margin-bottom: 0; gap: 9px; justify-content: flex-end; align-items: center; }}
+  .header .controls {{ margin-bottom: 0; gap: 9px; justify-content: flex-end; align-items: flex-end; }}
   .header .ctrl-group label {{ color: rgba(255,255,255,0.75); }}
   .header .controls select {{ min-width: 0; }}
   .header .updated {{
@@ -1487,6 +1487,7 @@ def generate_dashboard_html(csv_path, output_path, days=30, env_days=8,
   font-weight: 500;
   display: flex;
   align-items: center;
+  align-self: flex-end;
   padding-bottom: 0;
 }}
   .header .theme-toggle {{ align-self: flex-end; margin-bottom: 2px; }}
